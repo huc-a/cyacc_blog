@@ -40,6 +40,8 @@ public class SecurityConfig {
   }
 
   @Bean
+  @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+      name = "app.recovery-mode", havingValue = "false", matchIfMissing = true)
   ApplicationRunner initialize(
       AuthMapper mapper,
       PasswordEncoder encoder,
@@ -47,8 +49,10 @@ public class SecurityConfig {
       @Value("${app.admin-password}") String password) {
     return args -> {
       if (mapper.count() == 0) {
-        if (password.length() < 12)
-          throw new IllegalStateException("首次启动必须设置至少 12 位的 ADMIN_PASSWORD");
+        if (password.length() < 10
+            || password.length() > 72
+            || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+          throw new IllegalStateException("首次启动必须设置 10–72 位且 UTF-8 编码不超过 72 字节的 ADMIN_PASSWORD");
         mapper.create(username, encoder.encode(password));
       }
     };

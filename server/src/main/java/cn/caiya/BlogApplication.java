@@ -7,6 +7,13 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @org.springframework.scheduling.annotation.EnableScheduling
 public class BlogApplication {
   public static void main(String[] args) {
+    if (java.util.Arrays.asList(args).contains("--recovery-mode")) {
+      cn.caiya.recovery.AdminRecoveryLauncher.run(args);
+      return;
+    }
+    for (String arg : args)
+      if (arg.startsWith("--recovery-") || arg.equals("--username") || arg.equals("--display-name"))
+        throw new IllegalArgumentException("Recovery options require --recovery-mode");
     if (java.util.Arrays.asList(args).contains("--migrate-only")) {
       org.flywaydb.core.Flyway.configure()
           .dataSource(

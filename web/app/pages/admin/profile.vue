@@ -57,11 +57,11 @@ async function changePassword() {
         <h2>修改密码</h2>
         <form @submit.prevent="changePassword">
           <div class="field"><label for="current-password">当前密码</label><input id="current-password" v-model="currentPassword" type="password" autocomplete="current-password" required maxlength="72"></div>
-          <div class="field"><label for="new-password">新密码</label><input id="new-password" v-model="newPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="72"></div>
-          <div class="field"><label for="repeat-password">确认新密码</label><input id="repeat-password" v-model="repeatPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="72"></div>
+          <div class="field"><label for="new-password">新密码</label><input id="new-password" v-model="newPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="72"></div>
+          <div class="field"><label for="repeat-password">确认新密码</label><input id="repeat-password" v-model="repeatPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="72"></div>
           <button :disabled="passwordBusy || busy || uploading">修改密码并重新登录</button>
         </form>
-        <p class="admin-footnote">至少 12 位。修改后会退出所有设备上的登录。</p>
+        <p class="admin-footnote">至少 10 位。修改后会退出所有设备上的登录。</p>
       </section>
     </div>
   </div>

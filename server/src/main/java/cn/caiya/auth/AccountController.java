@@ -21,7 +21,7 @@ public class AccountController {
 
   public record Password(
       @NotNull @Size(max = 72) String currentPassword,
-      @NotNull @Size(min = 12, max = 72) String newPassword,
+      @NotNull @Size(min = 10, max = 72) String newPassword,
       @NotNull @PositiveOrZero Long lockVersion) {}
 
   public record Profile(

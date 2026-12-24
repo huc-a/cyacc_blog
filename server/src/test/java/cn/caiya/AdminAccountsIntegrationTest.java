@@ -148,6 +148,26 @@ class AdminAccountsIntegrationTest extends DatabaseTestSupport {
   }
 
   @Test
+  void accountPasswordsRequireTenCharactersAndAcceptTen() throws Exception {
+    String operator = add(), created = name();
+    var session = login(operator, password);
+    var shortCreate = Map.of("username", created, "displayName", "十位测试", "password", "123456789");
+    mvc.perform(post("/api/admin/accounts").session(session).with(csrf())
+            .contentType("application/json").content(json.writeValueAsString(shortCreate)))
+        .andExpect(status().isBadRequest());
+    var validCreate = Map.of("username", created, "displayName", "十位测试", "password", "1234567890");
+    mvc.perform(post("/api/admin/accounts").session(session).with(csrf())
+            .contentType("application/json").content(json.writeValueAsString(validCreate)))
+        .andExpect(status().isCreated());
+    mvc.perform(post("/api/admin/accounts/" + id(created) + "/password").session(session).with(csrf())
+            .contentType("application/json").content(json.writeValueAsString(Map.of("newPassword", "123456789", "lockVersion", 0))))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post("/api/admin/accounts/" + id(created) + "/password").session(session).with(csrf())
+            .contentType("application/json").content(json.writeValueAsString(Map.of("newPassword", "abcdefghij", "lockVersion", 0))))
+        .andExpect(status().isOk());
+  }
+
+  @Test
   void disablingAndResettingInvalidateSessionsEvenWithoutRegistryEntry() throws Exception {
     String operator = add(), target = add();
     var oldSession = login(target, password);

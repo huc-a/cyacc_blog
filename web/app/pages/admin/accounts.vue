@@ -69,9 +69,9 @@ function date(value: string | null) { return value ? new Date(value).toLocaleStr
           <div class="field"><label for="account-username">账号</label><input id="account-username" v-model="form.username" required minlength="3" maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,59}" autocomplete="off" autocapitalize="none" spellcheck="false" :disabled="busy"><p class="admin-footnote">3–60 位，以字母或数字开头，可含下划线、点和连字符；创建后固定。</p></div>
           <div class="field"><label for="account-name">显示名</label><input id="account-name" v-model="form.displayName" required maxlength="80" :disabled="busy"></div>
         </template>
-        <div class="field"><label for="account-password">{{ target ? '新密码' : '初始密码' }}</label><input id="account-password" v-model="form.password" type="password" autocomplete="new-password" required minlength="12" maxlength="72" :disabled="busy"></div>
-        <div class="field"><label for="account-repeat">确认密码</label><input id="account-repeat" v-model="form.repeat" type="password" autocomplete="new-password" required minlength="12" maxlength="72" :disabled="busy"></div>
-        <p class="admin-footnote">密码至少 12 位。请将账号和密码交给使用者妥善保管。</p>
+        <div class="field"><label for="account-password">{{ target ? '新密码' : '初始密码' }}</label><input id="account-password" v-model="form.password" type="password" autocomplete="new-password" required minlength="10" maxlength="72" :disabled="busy"></div>
+        <div class="field"><label for="account-repeat">确认密码</label><input id="account-repeat" v-model="form.repeat" type="password" autocomplete="new-password" required minlength="10" maxlength="72" :disabled="busy"></div>
+        <p class="admin-footnote">密码至少 10 位。请将账号和密码交给使用者妥善保管。</p>
         <p v-if="formError" role="alert" class="form-error">{{ formError }}</p>
         <div class="admin-actions"><button class="primary" :disabled="busy">{{ busy ? '正在保存…' : target ? '确认重置密码' : '添加账号' }}</button><button type="button" :disabled="busy" @click="show = false">取消</button></div>
       </form>

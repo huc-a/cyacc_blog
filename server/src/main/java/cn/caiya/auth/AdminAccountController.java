@@ -20,12 +20,12 @@ public class AdminAccountController {
   public record Create(
       @NotNull @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9_.-]{2,59}") String username,
       @NotBlank @Size(max = 80) String displayName,
-      @NotNull @Size(min = 12, max = 72) String password) {}
+      @NotNull @Size(min = 10, max = 72) String password) {}
 
   public record State(@NotNull Boolean enabled, @NotNull @PositiveOrZero Long lockVersion) {}
 
   public record Reset(
-      @NotNull @Size(min = 12, max = 72) String newPassword,
+      @NotNull @Size(min = 10, max = 72) String newPassword,
       @NotNull @PositiveOrZero Long lockVersion) {}
 
   @GetMapping

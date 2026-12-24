@@ -51,8 +51,29 @@ public class AdminAccountService {
 
   @Transactional
   public void create(String operator, String username, String displayName, String password) {
+    validateNewAccount(username, displayName, password);
+    var accounts = mapper.lockAccounts();
+    requireOperator(accounts, operator);
+    addAccount(username, displayName, password);
+  }
+
+  /** One-shot recovery entry point; invocation is gated by the dedicated recovery launcher. */
+  @Transactional
+  public void createForRecovery(String username, String displayName, String password) {
+    validateNewAccount(username, displayName, password);
+    mapper.lockAccounts();
+    addAccount(username, displayName, password);
+  }
+
+  private void validateNewAccount(String username, String displayName, String password) {
+    if (username == null || !username.matches("[A-Za-z0-9][A-Za-z0-9_.-]{2,59}"))
+      throw new ApiException(400, "管理员账号名格式不正确");
+    if (displayName == null || displayName.isBlank() || displayName.length() > 80)
+      throw new ApiException(400, "管理员显示名称无效");
     AccountService.validatePassword(password);
-    requireOperator(mapper.lockAccounts(), operator);
+  }
+
+  private void addAccount(String username, String displayName, String password) {
     if (mapper.find(username) != null) throw new ApiException(409, "该账号已存在，请使用其他账号名");
     mapper.add(username, encoder.encode(password), displayName.trim());
     audit.record("account.create", "account", Views.number(mapper.find(username), "id"));

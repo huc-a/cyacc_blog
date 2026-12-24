@@ -73,4 +73,18 @@ class AccountIntegrationTest extends DatabaseTestSupport {
         .andExpect(jsonPath("$.lockVersion").value(1));
     assertThat(mapper.find(username).get("password_hash")).isNotEqualTo(next);
   }
+
+  @Test
+  void passwordChangeRejectsNineAndAcceptsTenCharacters() throws Exception {
+    String username = "test-" + UUID.randomUUID(), old = "Only-for-this-test-42";
+    mapper.create(username, encoder.encode(old));
+    var session = login(username, old);
+    for (String candidate : List.of("123456789", "1234567890")) {
+      var result = mvc.perform(post("/api/admin/account/password").session(session).with(csrf())
+              .contentType("application/json")
+              .content(json.writeValueAsString(Map.of("currentPassword", old, "newPassword", candidate, "lockVersion", 0))))
+          .andReturn().getResponse().getStatus();
+      assertThat(result).isEqualTo(candidate.length() == 9 ? 400 : 200);
+    }
+  }
 }

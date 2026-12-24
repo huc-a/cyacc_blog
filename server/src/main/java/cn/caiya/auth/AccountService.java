@@ -35,9 +35,9 @@ public class AccountService {
 
   static void validatePassword(String password) {
     if (password == null
-        || password.length() < 12
+        || password.length() < 10
         || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
-      throw new ApiException(400, "密码至少 12 位，且 UTF-8 编码不能超过 72 字节");
+      throw new ApiException(400, "密码至少 10 位，且 UTF-8 编码不能超过 72 字节");
   }
 
   @Transactional
