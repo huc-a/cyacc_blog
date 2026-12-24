@@ -23,6 +23,7 @@
 .carousel-controls{position:absolute;z-index:3;right:22px;bottom:18px;display:flex;align-items:center;gap:12px}
 .carousel-controls>button{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:rgba(20,26,17,.35);color:#fff;font-size:19px;line-height:1;cursor:pointer}
 .carousel-controls>button:hover{background:rgba(20,26,17,.6)}
+.carousel-controls>.carousel-play-toggle{width:auto;padding:0 12px;border-radius:999px;font-size:12px;white-space:nowrap}
 .carousel-dots{display:flex;gap:7px}
 .carousel-dots button{width:8px;height:8px;padding:0;border-radius:999px;border:0;background:rgba(255,255,255,.45);cursor:pointer;transition:all .3s}
 .carousel-dots button.active{width:22px;background:#fff}

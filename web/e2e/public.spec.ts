@@ -26,6 +26,13 @@ test('home, search, SSR reading and safe Markdown work with real content', async
   const ssr = await request.get(`/articles/${token}`); expect(ssr.status()).toBe(200); expect(await ssr.text()).toContain(`阅读验证 ${token}`)
   const site = await (await request.get('/api/public/site')).json()
   await page.goto('/'); await expect(page.getByRole('heading', { level: 1 })).toHaveText(site.headline)
+  const carousel = page.locator('.home-carousel')
+  if (await carousel.count()) {
+    await expect(carousel.locator('.carousel-slide[aria-hidden="true"]')).toHaveAttribute('inert', '')
+    const playback = carousel.getByRole('button', { name: '暂停自动播放' })
+    await playback.click(); await expect(carousel.getByRole('button', { name: '继续自动播放' })).toBeVisible()
+    await carousel.getByRole('button', { name: '继续自动播放' }).click()
+  }
   await page.getByRole('button', { name: '搜索', exact: true }).click()
   await page.getByRole('searchbox', { name: '搜索内容' }).fill(token)
   await page.getByRole('button', { name: '提交搜索', exact: true }).click()

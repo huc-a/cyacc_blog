@@ -39,6 +39,33 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
 
+  @Test
+  void contentPaginationBoundsDerivedOffsetForAdminAndPublicLists() {
+    var maxOffsetPageSize10 =
+        new ContentQuery(false, "", "all", "", null, null, null, false, 1_001, 10);
+    assertThat(contents.list(maxOffsetPageSize10))
+        .containsEntry("page", 1_001)
+        .containsEntry("size", 10);
+    assertThat(contents.publicList(maxOffsetPageSize10).page()).isEqualTo(1_001);
+
+    var maxOffsetPageSize50 =
+        new ContentQuery(false, "", "all", "", null, null, null, false, 201, 50);
+    assertThat(contents.list(maxOffsetPageSize50))
+        .containsEntry("page", 201)
+        .containsEntry("size", 50);
+    assertThat(contents.publicList(maxOffsetPageSize50).page()).isEqualTo(201);
+
+    var tooDeepSize10 =
+        new ContentQuery(false, "", "all", "", null, null, null, false, 1_002, 10);
+    assertThatThrownBy(() -> contents.list(tooDeepSize10)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> contents.publicList(tooDeepSize10)).isInstanceOf(ApiException.class);
+
+    var tooDeepSize50 =
+        new ContentQuery(false, "", "all", "", null, null, null, false, 202, 50);
+    assertThatThrownBy(() -> contents.list(tooDeepSize50)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> contents.publicList(tooDeepSize50)).isInstanceOf(ApiException.class);
+  }
+
   String slug() {
     return "test-" + UUID.randomUUID();
   }

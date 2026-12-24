@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ContentService {
+  /** Bounds rows skipped by offset pagination while keeping the existing page/size API shape. */
+  public static final int MAX_OFFSET = 10_000;
   private final ContentMapper mapper;
   private final AuditService audit;
   private final DetailService details;
@@ -53,9 +55,10 @@ public class ContentService {
     if (!Set.of("all", "draft", "published", "offline", "trash").contains(input.status())
         || input.q().length() > 200
         || input.page() < 1
-        || input.page() > 100000
         || input.size() < 1
         || input.size() > 50) throw new ApiException(400, "筛选或分页参数无效");
+    long offset = ((long) input.page() - 1) * input.size();
+    if (offset > MAX_OFFSET) throw new ApiException(400, "筛选或分页参数无效");
     var query = new HashMap<String, Object>();
     query.put("publicOnly", input.publicOnly());
     query.put("type", input.type());
@@ -64,7 +67,7 @@ public class ContentService {
     query.put(
         "search", "%" + input.q().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
     query.put("size", input.size());
-    query.put("offset", (input.page() - 1) * input.size());
+    query.put("offset", offset);
     query.put("tagId", input.tagId());
     query.put("date", input.date());
     query.put("categoryId", input.categoryId());
