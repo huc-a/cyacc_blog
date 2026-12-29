@@ -57,6 +57,7 @@ class AdminAppearanceIntegrationTest extends DatabaseTestSupport {
     mvc.perform(get("/api/public/media/" + id)).andExpect(status().isNotFound());
     values.put("policeNumber", "桂公网安备45010302001234号");
     values.put("loginBackgroundAssetId", id);
+    values.remove("blur");
     var request = Map.of("settings", values, "lockVersion", original.get("lockVersion"));
     mvc.perform(
             put("/api/admin/site")
@@ -67,6 +68,7 @@ class AdminAppearanceIntegrationTest extends DatabaseTestSupport {
                 .content(body(request)))
         .andExpect(status().isOk());
     mvc.perform(get("/api/public/site"))
+        .andExpect(jsonPath("$.blur").value(0))
         .andExpect(jsonPath("$.policeNumber").value(values.get("policeNumber")))
         .andExpect(jsonPath("$.loginBackgroundAssetId").value(id));
     mvc.perform(get("/api/public/media/" + id))

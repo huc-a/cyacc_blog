@@ -17,7 +17,7 @@ public record SiteSettings(
     @Positive Long backgroundAssetId,
     @DecimalMin("0.60") @DecimalMax("0.98") double glassOpacity,
     @DecimalMin("0.80") @DecimalMax("0.99") double articleOpacity,
-    @Min(0) @Max(28) int blur,
+    @Min(0) @Max(28) Integer blur,
     @Min(16) @Max(23) int fontSize,
     @DecimalMin("1.6") @DecimalMax("2.2") double lineHeight,
     @NotEmpty @Size(max = 1) List<@Pattern(regexp = "article") String> homeModules,
@@ -30,6 +30,7 @@ public record SiteSettings(
     @Positive Long loginBackgroundAssetId,
     @Positive Long defaultCoverAssetId) {
   public SiteSettings {
+    blur = blur == null ? 0 : blur;
     icpNumber = icpNumber == null ? "" : icpNumber;
     policeNumber = policeNumber == null ? "" : policeNumber.strip();
     navTopOpacity = navTopOpacity == null ? 0.0 : navTopOpacity;

@@ -568,6 +568,7 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("name", "导入分类" + slug()))))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sortOrder").value(0))
                 .andReturn()
                 .getResponse()
                 .getContentAsString(),
