@@ -12,7 +12,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -196,9 +196,9 @@ class LoginProtectionIntegrationTest extends DatabaseTestSupport {
             .andExpect(jsonPath("$.answer").doesNotExist())
             .andReturn();
     var payload =
-        new com.fasterxml.jackson.databind.ObjectMapper()
+        new tools.jackson.databind.ObjectMapper()
             .readTree(result.getResponse().getContentAsString());
-    byte[] png = Base64.getDecoder().decode(payload.get("image").asText().split(",")[1]);
+    byte[] png = Base64.getDecoder().decode(payload.get("image").asString().split(",")[1]);
     var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
     assertThat(image.getWidth()).isEqualTo(190);
     assertThat(image.getHeight()).isEqualTo(64);

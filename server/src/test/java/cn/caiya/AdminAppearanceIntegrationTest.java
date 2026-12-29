@@ -6,11 +6,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import cn.caiya.auth.AuthMapper;
 import cn.caiya.media.MediaService;
 import cn.caiya.site.SiteService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -53,7 +53,7 @@ class AdminAppearanceIntegrationTest extends DatabaseTestSupport {
     var values =
         json.convertValue(
             original.get("settings"),
-            new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+            new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
     mvc.perform(get("/api/public/media/" + id)).andExpect(status().isNotFound());
     values.put("policeNumber", "桂公网安备45010302001234号");
     values.put("loginBackgroundAssetId", id);

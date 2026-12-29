@@ -65,7 +65,7 @@ public class SecurityConfig {
       org.springframework.security.core.session.SessionRegistry registry,
       LoginProtection protection,
       CaptchaService captcha,
-      com.fasterxml.jackson.databind.ObjectMapper json,
+      tools.jackson.databind.ObjectMapper json,
       @Value("${app.login.captcha-always-required:true}") boolean captchaAlwaysRequired,
       @Value("${app.login.trust-forwarded-headers:false}") boolean trustForwardedHeaders)
       throws Exception {

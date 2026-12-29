@@ -92,13 +92,19 @@ jobs:
           for i in {1..30}; do if curl -fsS http://127.0.0.1:8081/api/public/site > /dev/null; then break; fi; sleep 1; done
           RECOVERY_API=http://127.0.0.1:8081 node scripts/recovery-fixture.mjs verify
           kill "$restore_pid"
-      - name: Dependency audit
+      - name: Frontend dependency audit
         run: |
-          pnpm --dir web audit --json > .local/npm-audit.json || true
+          status=0
+          pnpm --dir web audit --json > .local/npm-audit.json || status=$?
           python3 scripts/check-web-audit.py .local/npm-audit.json
-          python3 scripts/audit-java.py .local/java-dependencies.txt --out .local/java-audit.json
+          exit "$status"
+      - name: Java runtime dependency audit
+        if: ${{ !cancelled() }}
+        run: python3 scripts/audit-java.py .local/java-dependencies.txt --out .local/java-audit.json
       - name: Secret scan
+        if: ${{ !cancelled() }}
         run: |
+          mkdir -p .local
           curl -fsSLo .local/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
           curl -fsSLo .local/checksums.txt https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt
           cd .local

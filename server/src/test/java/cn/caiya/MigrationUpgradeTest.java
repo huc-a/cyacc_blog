@@ -202,14 +202,14 @@ class MigrationUpgradeTest {
               "SELECT value_jsonb::text,lock_version,schema_version FROM site_setting WHERE"
                   + " setting_key='site.public'")) {
         assertThat(result.next()).isTrue();
-        var value = new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getString(1));
-        assertThat(value.path("author").asText()).isEqualTo("原有作者");
-        assertThat(value.path("email").asText()).isEqualTo("keep@example.com");
-        assertThat(value.path("background").asText()).isEqualTo("blue");
+        var value = new tools.jackson.databind.ObjectMapper().readTree(result.getString(1));
+        assertThat(value.path("author").asString()).isEqualTo("原有作者");
+        assertThat(value.path("email").asString()).isEqualTo("keep@example.com");
+        assertThat(value.path("background").asString()).isEqualTo("blue");
         assertThat(value.has("avatarAssetId") && value.get("avatarAssetId").isNull()).isTrue();
         assertThat(value.path("navTopOpacity").asDouble()).isZero();
         assertThat(value.path("navScrolledOpacity").asDouble()).isEqualTo(.92);
-        assertThat(value.path("icpNumber").asText()).isEmpty();
+        assertThat(value.path("icpNumber").asString()).isEmpty();
         assertThat(result.getInt(2)).isEqualTo(8);
         assertThat(result.getInt(3)).isEqualTo(2);
       }
@@ -262,12 +262,12 @@ class MigrationUpgradeTest {
               "SELECT value_jsonb::text,lock_version,schema_version FROM site_setting WHERE"
                   + " setting_key='site.public'")) {
         assertThat(rows.next()).isTrue();
-        var value = new com.fasterxml.jackson.databind.ObjectMapper().readTree(rows.getString(1));
+        var value = new tools.jackson.databind.ObjectMapper().readTree(rows.getString(1));
         assertThat(value.path("avatarAssetId").asInt()).isEqualTo(1);
         assertThat(value.path("backgroundAssetId").asInt()).isEqualTo(1);
-        assertThat(value.path("icpNumber").asText()).isEqualTo("桂ICP备2026024037号");
-        assertThat(value.path("email").asText()).isEqualTo("keep@example.com");
-        assertThat(value.path("policeNumber").asText()).isEmpty();
+        assertThat(value.path("icpNumber").asString()).isEqualTo("桂ICP备2026024037号");
+        assertThat(value.path("email").asString()).isEqualTo("keep@example.com");
+        assertThat(value.path("policeNumber").asString()).isEmpty();
         assertThat(value.get("loginBackgroundAssetId").isNull()).isTrue();
         assertThat(rows.getInt(2)).isEqualTo(10);
         assertThat(rows.getInt(3)).isEqualTo(3);

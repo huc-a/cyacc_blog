@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 import re
 import urllib.request
-import concurrent.futures
-from datetime import date
 
 parser = argparse.ArgumentParser()
 parser.add_argument('dependencies', help='mvn dependency:list -DincludeScope=runtime -DoutputFile=...')
@@ -28,20 +26,16 @@ def post(data):
 
 
 result = post({'queries': entries})
+results = result.get('results')
+if not isinstance(results, list) or len(results) != len(entries):
+    raise SystemExit('Incomplete OSV response')
 findings = []
-for entry, item in zip(entries, result['results']):
+for entry, item in zip(entries, results):
+    if not isinstance(item, dict) or item.get('next_page_token') or item.get('error'):
+        raise SystemExit(f'Incomplete OSV result for {entry["package"]["name"]}')
     for vuln in item.get('vulns', []):
         findings.append({**entry, 'id': vuln['id']})
-assessed, unassessed = [], []
-for finding in findings:
-    if finding['id'] in ['GHSA-j9f9-w8pj-32f8', 'GHSA-pc63-qcmh-9cmg'] and finding['package']['name'] == 'org.springframework:spring-webmvc' and finding['version'] == '6.2.19' and date.today() <= date(2026, 12, 20):
-        for source in Path('server/src/main/java').rglob('*.java'):
-            if re.search(r'SseEmitter|ServerSentEvent|XsltView|ModelAndView|ViewResolver|@Controller\b', source.read_text(encoding='utf-8')):
-                raise SystemExit('View/SSE feature added; reassess Spring advisories before release')
-        assessed.append({**finding, 'reason': 'REST JSON API only: no XSLT views, view rendering or SSE fragments; review by 2026-12-20'})
-    else:
-        unassessed.append(finding)
-report = {'dependenciesScanned': len(entries), 'unassessed': unassessed, 'assessed': assessed}
+report = {'dependenciesScanned': len(entries), 'unassessed': findings, 'assessed': []}
 Path(args.out).write_text(json.dumps(report, indent=2), encoding='utf-8')
 print(json.dumps(report, indent=2))
-raise SystemExit(1 if unassessed else 0)
+raise SystemExit(1 if findings else 0)

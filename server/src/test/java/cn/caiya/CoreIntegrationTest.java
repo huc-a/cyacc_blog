@@ -10,12 +10,12 @@ import cn.caiya.common.ApiException;
 import cn.caiya.content.*;
 import cn.caiya.content.ContentQuery;
 import cn.caiya.system.AuditService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -261,7 +261,7 @@ class CoreIntegrationTest extends DatabaseTestSupport {
     var initial = mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
     var session = (MockHttpSession) initial.getRequest().getSession();
     String oldId = session.getId();
-    var token = json.readTree(initial.getResponse().getContentAsString()).get("token").asText();
+    var token = json.readTree(initial.getResponse().getContentAsString()).get("token").asString();
     mvc.perform(
             post("/api/auth/login")
                 .session(session)
@@ -275,7 +275,7 @@ class CoreIntegrationTest extends DatabaseTestSupport {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.passwordHash").doesNotExist());
     var fresh = mvc.perform(get("/api/auth/csrf").session(session)).andReturn();
-    token = json.readTree(fresh.getResponse().getContentAsString()).get("token").asText();
+    token = json.readTree(fresh.getResponse().getContentAsString()).get("token").asString();
     mvc.perform(post("/api/auth/logout").session(session).header("X-CSRF-TOKEN", token))
         .andExpect(status().isNoContent());
     assertThat(session.isInvalid()).isTrue();

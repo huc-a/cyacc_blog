@@ -3,8 +3,8 @@ package cn.caiya.site;
 import cn.caiya.common.*;
 import cn.caiya.media.MediaMapper;
 import cn.caiya.system.AuditService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +31,7 @@ public class SiteService {
           json.readValue(row.get("settings").toString(), SiteSettings.class),
           "lockVersion",
           row.get("lock_version"));
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new IllegalStateException("Invalid site settings schema", e);
     }
   }
@@ -54,7 +54,7 @@ public class SiteService {
     try {
       if (mapper.save(json.writeValueAsString(settings), version) != 1)
         throw ApiException.conflict();
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new ApiException(400, "配置格式无效");
     }
     audit.record("site.update", "site", 0);

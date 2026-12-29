@@ -1,7 +1,8 @@
 package cn.caiya.analytics;
 
 import cn.caiya.common.ApiException;
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.*;
 import java.io.IOException;
 import java.net.*;
 import java.net.http.*;
@@ -83,7 +84,7 @@ public class AnalyticsService {
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return unavailable(start, end);
-    } catch (IOException | IllegalArgumentException e) {
+    } catch (IOException | IllegalArgumentException | JacksonException e) {
       return unavailable(start, end);
     }
   }

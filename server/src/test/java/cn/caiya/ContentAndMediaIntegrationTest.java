@@ -9,7 +9,7 @@ import cn.caiya.common.*;
 import cn.caiya.content.*;
 import cn.caiya.media.*;
 import cn.caiya.site.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
@@ -17,7 +17,7 @@ import java.util.*;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -293,7 +293,7 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
     var values =
         json.convertValue(
             original.get("settings"),
-            new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+            new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
     values.put("avatarAssetId", id);
     values.put("icpNumber", "桂ICP备2026024037号");
     values.put("navTopOpacity", 0);
@@ -365,7 +365,7 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
     var values =
         json.convertValue(
             original.get("settings"),
-            new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+            new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
     values.put("avatarAssetId", Long.MAX_VALUE);
     mvc.perform(
             put("/api/admin/site")
