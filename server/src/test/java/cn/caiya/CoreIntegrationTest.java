@@ -265,6 +265,12 @@ class CoreIntegrationTest extends DatabaseTestSupport {
     mvc.perform(
             post("/api/auth/login")
                 .session(session)
+                // Spring 7's mock servlet request distinguishes an attached session from
+                // the session ID actually sent by the client on a subsequent request.
+                .with(request -> {
+                  request.setRequestedSessionId(oldId);
+                  return request;
+                })
                 .header("X-CSRF-TOKEN", token)
                 .param("username", "admin")
                 .param("password", "Test-only-password-42"))

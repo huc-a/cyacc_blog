@@ -13,7 +13,13 @@ test('UI draft, preview, publish, frozen public version, trash, restore and logo
   const title = `后台验收 admin-flow-${Date.now()}`, errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
   let id: string | undefined
+  const sessionId = async () => (await page.context().cookies()).find(c => c.name === 'JSESSIONID')?.value
+  expect((await page.request.get('/api/auth/csrf')).ok()).toBe(true)
+  const anonymousId = await sessionId()
   await uiLogin(page)
+  const authenticatedId = await sessionId()
+  // Assert rotation without exposing either cookie in a failed assertion.
+  expect(Boolean(anonymousId && authenticatedId && anonymousId !== authenticatedId)).toBe(true)
   try {
     await page.goto('/admin/editor/new')
     await page.getByLabel('标题', { exact: true }).fill(title)

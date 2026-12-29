@@ -27,7 +27,11 @@ public class TaxonomyController {
   public record CategoryInput(
       @NotBlank @Size(max = 60) String name,
       @Size(max = 80) @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*") String slug,
-      @Min(0) @Max(10000) int sortOrder) {}
+      @Min(0) @Max(10000) Integer sortOrder) {
+    public CategoryInput {
+      if (sortOrder == null) sortOrder = 0;
+    }
+  }
 
   // Typed views with camelCase fields; the mapper rows previously leaked
   // raw snake_case column names (created_at, sort_order) to the API.
