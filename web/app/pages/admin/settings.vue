@@ -56,16 +56,15 @@ async function exportContents() {
 </script>
 <template>
   <div>
-    <AdminPageHead
-      title="系统设置"
-      subtitle="背景、登录页壁纸、默认封面和数据导出。站点名称、作者介绍在「网站信息」里维护。"
-    >
+    <AdminPageHead title="系统设置" subtitle="设置访客首次打开博客时的外观。已自行调整外观的访客会保留个人偏好。">
       <button class="primary" :disabled="!canSave || exporting" @click="save">保存设置</button>
     </AdminPageHead>
-    <div style="max-width: 880px">
-      <section class="studio-panel">
-        <h2>背景</h2>
-
+    <div class="settings-panels">
+      <section class="studio-panel appearance-panel">
+        <h2>站点默认外观</h2>
+        <AdminAppearance :site="settings" @change="settings.appearance = $event" />
+        <div class="settings-divider" />
+        <h2>自定义背景图</h2>
         <SiteImageControl
           v-model="settings.backgroundAssetId"
           v-model:busy="uploadingBackground"
@@ -73,8 +72,8 @@ async function exportContents() {
           label="自定义背景图"
           save-hint="保存设置后生效"
         />
-        <p class="admin-footnote">全站背景只用自定义图片；不设置时使用默认素色底。</p>
-        <div class="settings-divider" />
+      </section>
+      <section class="studio-panel">
         <h2>登录页壁纸</h2>
         <SiteImageControl
           v-model="settings.loginBackgroundAssetId"
@@ -83,7 +82,7 @@ async function exportContents() {
           label="登录页壁纸"
           save-hint="保存设置后生效"
         />
-        <p class="admin-footnote">未选择时沿用博客背景；登录页对所有访客可见。</p>
+        <p class="admin-footnote">未选择时沿用博客背景。登录页对所有访客可见。</p>
         <div class="settings-divider" />
         <h2>默认文章封面</h2>
         <SiteImageControl
@@ -93,8 +92,8 @@ async function exportContents() {
           label="默认文章封面"
           save-hint="保存设置后应用于未单独设置封面的内容"
         />
-        <p class="admin-footnote">内容未设置封面时会使用这张图片。</p>
-        <div class="settings-divider" />
+      </section>
+      <section class="studio-panel">
         <h2>数据导出与备份</h2>
         <p class="admin-footnote">
           导出已保存的文章（含回收站）、分类、标签和网站设置。导出文件不包含图片原件、历史版本和未保存的修改。
@@ -109,3 +108,44 @@ async function exportContents() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.settings-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-width: 960px;
+}
+.appearance-panel { container-type: inline-size; }
+.settings-panels h2 { margin-bottom: 14px; }
+.settings-divider { margin-block: 20px; }
+.settings-panels :deep(.admin-footnote) { margin: 8px 0 0; font-size: 12px !important; }
+.settings-panels :deep(.site-image-control) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(140px, 26%) minmax(0, 1fr);
+  column-gap: 18px;
+  margin: 0;
+}
+.settings-panels :deep(.site-image-control .admin-actions) { align-self: end; }
+.settings-panels :deep(.site-image-control .admin-footnote) { align-self: start; }
+.settings-panels :deep(.site-image-control :is(.image-empty, .background-thumb)) {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  height: 100px;
+  border-radius: 9px;
+  text-align: center;
+  font-size: 12px;
+  color: #53665b;
+}
+.settings-panels :deep(.image-empty) { padding: 10px; }
+.settings-panels > :last-child button { margin-top: 12px; }
+@media (max-width: 900px) {
+  .settings-panels :deep(.site-image-control) { grid-template-columns: minmax(0, 1fr); }
+  .settings-panels :deep(.site-image-control .admin-actions) { margin-top: 12px; }
+  .settings-panels :deep(.site-image-control .image-empty) { height: auto; min-height: 60px; }
+  .settings-panels :deep(.site-image-control button) { min-height: 40px; }
+}
+</style>

@@ -6,7 +6,7 @@ test('navigation search opens, closes accessibly, and responds to scroll', async
   await page.setViewportSize({ width: 1104, height: 828 })
   await page.goto('/')
   const header = page.locator('.nav-shell'), trigger = page.locator('.header-search .search-trigger')
-  await expect(page.locator('.desktop-nav a')).toHaveText(['首页', '文章', '关于'])
+  await expect(page.locator('.desktop-nav a')).toHaveText(['首页', '文章', '分类与标签', '关于'])
   await expect(page.locator('.home-hero h1')).toHaveText(site.headline)
   if (site.github) await expect(page.locator('.profile-contacts').getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', site.github)
   if (site.email) await expect(page.locator('.profile-contacts').getByRole('link', { name: '邮箱' })).toHaveAttribute('href', `mailto:${site.email}`)
@@ -115,4 +115,59 @@ test('homepage text, contact information and animated avatar upload, preview, ap
     await mutate(api, 'PUT', '/api/admin/site', { settings: initial.settings, lockVersion: current.lockVersion })
     for (const id of assets) { expect((await request.get(`/api/public/media/${id}`)).status()).toBe(404); await mutate(api, 'DELETE', `/api/admin/media/${id}`) }
   }
+})
+
+test('visitors can personalize the theme, keep it across pages and restore site defaults', async ({ page, request }) => {
+  const site = await (await request.get('/api/public/site')).json()
+  const { mode, color, banner } = site.appearance
+  const siteBanner = banner === 'wallpaper' && !site.backgroundAssetId ? 'coast' : banner
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/')
+  const shell = page.locator('.site-shell')
+  const toggle = page.getByRole('button', { name: '外观设置' })
+  async function checkDefaults() {
+    await expect(shell).toHaveAttribute('data-color', color)
+    await expect(shell).toHaveAttribute('data-banner', siteBanner)
+    await expect(shell).toHaveAttribute('data-mode', mode)
+    if (mode === 'dark') await expect(shell).toHaveClass(/dark/)
+    else await expect(shell).not.toHaveClass(/dark/)
+  }
+  await checkDefaults()
+  await expect(page.getByRole('button', { name: '打开导航' })).toBeEnabled()
+  await toggle.click()
+  const otherColor = color === 'mint' ? 'rose' : 'mint'
+  await page.getByRole('button', { name: otherColor === 'rose' ? '樱花粉' : '薄荷绿' }).click()
+  await page.getByRole('button', { name: '简洁', exact: true }).click()
+  await expect(page.locator('.home-hero')).toHaveCSS('background-image', 'none')
+  await page.keyboard.press('Escape')
+  await expect(toggle).toBeFocused()
+  await page.getByRole('button', { name: mode === 'dark' ? '切换到亮色' : '切换到暗色' }).click()
+  await page.reload()
+  async function checkCustomLook() {
+    await expect(shell).toHaveAttribute('data-color', otherColor)
+    await expect(shell).toHaveAttribute('data-banner', 'plain')
+    await expect(shell).toHaveAttribute('data-mode', mode === 'dark' ? 'light' : 'dark')
+    if (mode === 'dark') await expect(shell).not.toHaveClass(/dark/)
+    else await expect(shell).toHaveClass(/dark/)
+  }
+  await checkCustomLook()
+  await page.getByRole('button', { name: '打开导航' }).click()
+  await page.getByRole('navigation', { name: '移动导航' }).getByRole('link', { name: '分类与标签' }).click()
+  await expect(page.locator('h1')).toHaveText('分类与标签')
+  await checkCustomLook()
+  await toggle.click()
+  const system = page.getByRole('button', { name: '跟随系统', exact: true })
+  await system.click()
+  await expect(system).toHaveAttribute('aria-pressed', 'true')
+  await expect(shell).not.toHaveClass(/dark/)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(shell).toHaveClass(/dark/)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(shell).not.toHaveClass(/dark/)
+  await page.getByRole('button', { name: '恢复站点默认' }).click()
+  await checkDefaults()
+  await page.reload()
+  await checkDefaults()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
 })

@@ -16,12 +16,13 @@ const coverId = computed(() => props.item.coverAssetId || site.value?.defaultCov
         loading="lazy"
         decoding="async"
       />
+      <span v-else class="card-arrow"><SiteIcon name="forward" /></span>
       <div class="card-inner">
-        <div class="card-meta">
-          <span class="badge">{{ item.categoryName || '文章' }}</span>
-          <time :datetime="item.lastPublishedAt">{{ dateText(item.lastPublishedAt) }}</time>
-        </div>
         <h2>{{ item.title }}</h2>
+        <div class="card-meta">
+          <span class="badge"><SiteIcon name="folder" />{{ item.categoryName || '文章' }}</span>
+          <time :datetime="item.lastPublishedAt"><SiteIcon name="calendar" />{{ dateText(item.lastPublishedAt) }}</time>
+        </div>
         <p v-if="item.summary">{{ item.summary }}</p>
         <div v-if="item.tagNames?.length" class="card-tags">
           <span v-for="tag in item.tagNames.slice(0, 3)" :key="tag" class="card-tag">#{{ tag }}</span>

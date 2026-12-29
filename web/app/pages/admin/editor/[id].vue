@@ -266,7 +266,7 @@ onUnmounted(() => window.removeEventListener('keydown', keydown))
         </div>
       </div>
       <div class="admin-actions editor-actions">
-        <div class="editor-view-actions"><button v-if="item" class="quiet" @click="history">版本</button></div>
+        <div v-if="item" class="editor-view-actions"><button class="quiet" @click="history">版本</button></div>
         <div class="editor-save-actions">
           <button :disabled="busy || (!!item && !dirty)" title="保存草稿（Ctrl / ⌘ + S）" @click="save()">
             保存草稿

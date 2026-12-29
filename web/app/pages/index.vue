@@ -10,6 +10,7 @@ const [{ data: taxonomy }, { data: summary }, { data, status, error, refresh }] 
 const site = computed(() => settings.value || defaultSite)
 const tags = computed(() => taxonomy.value?.tags.filter((t) => t.count) || [])
 const categories = computed(() => taxonomy.value?.categories.filter((c) => c.count) || [])
+const isFirstPage = computed(() => !filters.value && query.value.page === 1)
 const filters = computed(() => {
   const { tagId, categoryId, date, q } = query.value
   return [
@@ -24,29 +25,33 @@ const filters = computed(() => {
 useSeoMeta({ title: '首页', ogTitle: () => site.value.name })
 </script>
 <template>
-  <div class="wrap home">
-    <section v-if="!filters && query.page === 1" class="home-hero">
+  <div class="home">
+    <section v-if="isFirstPage" class="home-hero">
       <div class="hero-inner">
-        <span class="eyebrow">
-          在这里写下
-          <i />
-          {{ summary?.counts.contents ?? '–' }} 篇文章
-        </span>
         <h1>{{ site.headline }}</h1>
         <p>{{ site.subtitle || site.description }}</p>
-        <NuxtLink class="primary button" to="/articles">
-          开始阅读
-          <span aria-hidden="true">→</span>
-        </NuxtLink>
+        <div class="hero-links">
+          <a href="#latest"><SiteIcon name="book" />开始阅读</a>
+          <a v-if="site.github" :href="site.github" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><SiteIcon name="github" /></a>
+          <a v-if="site.email" :href="'mailto:' + site.email" aria-label="邮箱"><SiteIcon name="mail" /></a>
+          <NuxtLink to="/about" aria-label="关于我" title="关于我"><SiteIcon name="profile" /></NuxtLink>
+        </div>
       </div>
     </section>
-    <div class="home-grid">
-      <section class="feed-column">
-        <div class="feed-head">
-          <component :is="filters || query.page > 1 ? 'h1' : 'h2'">{{ filters || '最新文章' }}</component>
+    <div class="wrap home-grid">
+      <section id="latest" class="feed-column" tabindex="-1">
+        <div v-if="!isFirstPage" class="feed-head">
+          <h1>{{ filters || '最新文章' }}</h1>
           <NuxtLink v-if="filters" to="/">清除筛选 ×</NuxtLink>
-          <NuxtLink v-else to="/articles">全部文章 →</NuxtLink>
         </div>
+        <nav class="feed-tabs glass" aria-label="文章分类">
+          <NuxtLink to="/" class="latest-tab" :class="{ active: !filters }"><SiteIcon name="home" />最新</NuxtLink>
+          <div class="tab-scroll">
+            <NuxtLink v-for="c in categories" :key="c.id" :to="{ path: '/', query: { categoryId: c.id } }"
+              :class="{ active: c.id === query.categoryId }">{{ c.name }} <small>{{ c.count }}</small></NuxtLink>
+          </div>
+          <NuxtLink class="all-tab" to="/articles">全部<SiteIcon name="forward" /></NuxtLink>
+        </nav>
         <ArticleResults
           :data="data"
           :pending="status === 'pending'"
@@ -59,21 +64,28 @@ useSeoMeta({ title: '首页', ogTitle: () => site.value.name })
           <NuxtLink v-else to="/about">先认识一下作者 →</NuxtLink>
         </ArticleResults>
       </section>
-      <aside class="sidebar-stack">
+      <aside class="author-stack">
         <ProfileCard :site="site" />
-        <section v-if="categories.length || tags.length" class="panel glass">
-          <h2 v-if="categories.length">文章分类</h2>
-          <button
-            v-for="c in categories"
-            :key="c.id"
-            class="category-item"
-            :aria-pressed="c.id === query.categoryId"
-            @click="filter('categoryId', query.categoryId === c.id ? undefined : c.id)"
-          >
-            {{ c.name }}
-            <small>{{ c.count }}</small>
+        <section v-if="categories.length" class="panel glass">
+          <h2><SiteIcon name="folder" />分类</h2>
+          <button v-for="c in categories" :key="c.id" class="category-item"
+            :aria-pressed="c.id === query.categoryId" @click="filter('categoryId', query.categoryId === c.id ? undefined : c.id)">
+            {{ c.name }} <small>{{ c.count }}</small>
           </button>
-          <h2 v-if="tags.length">标签</h2>
+        </section>
+      </aside>
+      <aside class="sidebar-stack">
+        <section class="panel glass statistics">
+          <h2><SiteIcon name="chart" />站点统计</h2>
+          <div>
+            <NuxtLink to="/articles"><strong>{{ summary?.counts.contents ?? '–' }}</strong>文章</NuxtLink>
+            <NuxtLink to="/topics"><strong>{{ categories.length }}</strong>分类</NuxtLink>
+            <NuxtLink to="/topics#tags"><strong>{{ tags.length }}</strong>标签</NuxtLink>
+          </div>
+        </section>
+        <SiteCalendar v-if="summary?.calendar.length" :dates="summary.calendar" :selected="query.date" />
+        <section v-if="tags.length" class="panel glass">
+          <h2><SiteIcon name="tags" />标签</h2>
           <div class="tag-cloud">
             <button
               v-for="t in tags.slice(0, 18)"
@@ -85,9 +97,8 @@ useSeoMeta({ title: '首页', ogTitle: () => site.value.name })
               # {{ t.name }}
             </button>
           </div>
-          <NuxtLink v-if="tags.length > 18" to="/articles" class="more-tags">更多标签 →</NuxtLink>
+          <NuxtLink v-if="tags.length > 18" to="/topics#tags" class="more-tags">更多标签 →</NuxtLink>
         </section>
-        <SiteCalendar v-if="summary?.calendar.length" :dates="summary.calendar" :selected="query.date" />
       </aside>
     </div>
   </div>

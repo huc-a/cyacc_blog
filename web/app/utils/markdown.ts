@@ -33,10 +33,17 @@ function headingId(text: string, seen: Map<string, number>) {
   if (id !== base) seen.set(id, 1)
   return id
 }
-export function renderMarkdown(source: string, preview = false) {
+export function renderMarkdown(source: string, preview = false, articleTitle?: string) {
   const tokens = markdown.parse(source, {})
   const headings: { id: string; text: string; level: number }[] = []
   const seen = new Map<string, number>([['main', 1]])
+  // Keep the original fragment on the page title, including its place in duplicate numbering.
+  let titleId: string | undefined
+  if (articleTitle && tokens[0]?.type === 'heading_open' && tokens[0].tag === 'h1'
+      && tokens[1]?.content.trim() === articleTitle.trim()) {
+    titleId = headingId(tokens[1].content, seen)
+    tokens.splice(0, 3)
+  }
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!
     if ((token.type === 'heading_open' || token.type === 'heading_close') && token.tag === 'h1') token.tag = 'h2'
@@ -55,5 +62,5 @@ export function renderMarkdown(source: string, preview = false) {
       }
     }
   }
-  return { html: markdown.renderer.render(tokens, markdown.options, {}), headings }
+  return { html: markdown.renderer.render(tokens, markdown.options, {}), headings, titleId }
 }

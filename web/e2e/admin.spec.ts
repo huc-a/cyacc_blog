@@ -67,10 +67,23 @@ test('UI draft, preview, publish, frozen public version, trash, restore and logo
   }
 })
 
-test('Upload, background preview/apply, and referenced media protection', async ({ page, request }) => {
+test('site appearance preview, publication, visitor isolation and referenced media protection', async ({ page, request, browser, baseURL }) => {
   await uiLogin(page)
   const api = page.request, initial = await (await api.get('/api/admin/site')).json()
-  let asset: any
+  const visitor = await browser.newPage({ baseURL, colorScheme: 'light' })
+  const defaults = { banner: 'wallpaper', color: 'lilac', mode: 'dark' }
+  const option = (name: string) => page.getByRole('radio', { name, exact: true })
+  const save = page.getByRole('button', { name: '保存设置', exact: true })
+  async function checkSiteLook(target: Page, mode: 'dark' | 'system', dark: boolean) {
+    const shell = target.locator('.site-shell')
+    await expect(shell).toHaveAttribute('data-banner', defaults.banner)
+    await expect(shell).toHaveAttribute('data-color', defaults.color)
+    await expect(shell).toHaveAttribute('data-mode', mode)
+    if (dark) await expect(shell).toHaveClass(/dark/)
+    else await expect(shell).not.toHaveClass(/dark/)
+  }
+  const shell = visitor.locator('.site-shell')
+  let asset: { id: number } | undefined
   try {
     await page.goto('/admin/media')
     const response = page.waitForResponse(r => r.url().endsWith('/api/admin/media') && r.request().method() === 'POST')
@@ -87,22 +100,74 @@ test('Upload, background preview/apply, and referenced media protection', async 
     })
     const name = `background-${Date.now()}.png`
     await page.getByLabel('上传图片文件').setInputFiles({ name, mimeType: 'image/png', buffer: Buffer.from(pixels, 'base64') })
-    const upload = await response; expect(upload.ok(), await upload.text()).toBeTruthy(); asset = await upload.json()
+    const upload = await response; expect(upload.ok(), await upload.text()).toBeTruthy(); asset = await upload.json() as { id: number }
     await expect(page.getByRole('heading', { name })).toBeVisible()
     expect((await request.get(`/api/public/media/${asset.id}`)).status()).toBe(404)
     await page.goto('/admin/settings')
+    const preview = page.getByRole('img', { name: '首页外观预览' })
+    await option('站点壁纸').check()
+    if (!initial.settings.backgroundAssetId) {
+      await expect(preview).toHaveAttribute('data-banner', 'coast')
+      await expect(page.getByText(/尚未上传站点壁纸/)).toBeVisible()
+    }
     await page.getByRole('button', { name: /从媒体库选择.*背景/ }).click()
     await page.locator('.picker-grid').getByRole('button', { name }).click()
+    const choices = ['站点壁纸', '藤萝紫', '暗色']
+    for (const name of choices) await option(name).check()
+    await expect(preview).toHaveAttribute('data-banner', defaults.banner)
+    await expect(preview).toHaveAttribute('data-color', defaults.color)
+    await expect(preview).toHaveAttribute('data-mode', defaults.mode)
     await expect(page.getByAltText('自定义背景图预览')).toHaveAttribute('src', `/api/admin/media/${asset.id}/file`)
-    expect((await (await request.get('/api/public/site')).json()).backgroundAssetId).toBe(initial.settings.backgroundAssetId)
-    await page.getByRole('button', { name: '保存设置' }).click()
+    const before = await (await request.get('/api/public/site')).json()
+    expect(before.backgroundAssetId).toBe(initial.settings.backgroundAssetId)
+    expect(before.appearance).toEqual(initial.settings.appearance)
+    await save.click()
     await expect(page.locator('.n-message-container')).toContainText('系统设置已保存')
-    await expect(page.getByRole('button', { name: '保存设置' })).toBeDisabled()
-    expect((await (await request.get('/api/public/site')).json()).backgroundAssetId).toBe(asset.id)
+    await expect(save).toBeDisabled()
+    await page.reload()
+    for (const name of choices) await expect(option(name)).toBeChecked()
+    const published = await (await request.get('/api/public/site')).json()
+    expect(published.backgroundAssetId).toBe(asset.id)
+    expect(published.appearance).toEqual(defaults)
     expect((await request.get(`/api/public/media/${asset.id}`)).status()).toBe(200)
+    await visitor.goto('/')
+    await checkSiteLook(visitor, 'dark', true)
+    await expect(visitor.locator('.home-hero')).toHaveCSS('background-image', new RegExp(`/api/public/media/${asset.id}`))
+    await visitor.screenshot({ path: 'test-results/home-custom-background.png', fullPage: true })
+
+    // Personal choices must survive changes to the site until the visitor resets them.
+    const menu = visitor.getByRole('button', { name: '外观设置' })
+    await menu.click()
+    await visitor.getByRole('button', { name: '落日橙' }).click()
+    await visitor.getByRole('button', { name: '简洁', exact: true }).click()
+    await visitor.keyboard.press('Escape')
+    await visitor.getByRole('button', { name: '切换到亮色' }).click()
+    await expect(shell).not.toHaveClass(/dark/)
+    expect((await (await api.get('/api/admin/site')).json()).settings.appearance).toEqual(defaults)
+
+    await option('跟随系统').check()
+    await expect(preview).toHaveAttribute('data-mode', 'system')
+    await save.click()
+    await expect(page.locator('.n-message-container')).toContainText('系统设置已保存')
+    expect((await (await request.get('/api/public/site')).json()).appearance).toEqual({ ...defaults, mode: 'system' })
+    await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto('/')
-    await expect(page.locator('.landscape')).toHaveCSS('background-image', new RegExp(`/api/public/media/${asset.id}`))
-    await page.screenshot({ path: 'test-results/home-custom-background.png', fullPage: true })
+    await checkSiteLook(page, 'system', true)
+
+    await visitor.emulateMedia({ colorScheme: 'dark' })
+    await visitor.reload()
+    await expect(shell).toHaveAttribute('data-color', 'amber')
+    await expect(shell).toHaveAttribute('data-banner', 'plain')
+    await expect(shell).toHaveAttribute('data-mode', 'light')
+    await expect(shell).not.toHaveClass(/dark/)
+    await expect(visitor.locator('.mobile-menu')).toBeEnabled()
+    await menu.click()
+    await visitor.getByRole('button', { name: '恢复站点默认' }).click()
+    await checkSiteLook(visitor, 'system', true)
+    await visitor.emulateMedia({ colorScheme: 'light' })
+    await checkSiteLook(visitor, 'system', false)
+    await visitor.reload()
+    await checkSiteLook(visitor, 'system', false)
     await page.goto('/admin/media')
     await page.locator('.media-card').filter({ hasText: name }).getByRole('button', { name: '删除', exact: true }).click(); await confirm(page)
     await expect(page.locator('.n-message-container')).toContainText(/引用|使用/)
@@ -111,6 +176,7 @@ test('Upload, background preview/apply, and referenced media protection', async 
     const current = await (await api.get('/api/admin/site')).json()
     await mutate(api, 'PUT', '/api/admin/site', { settings: initial.settings, lockVersion: current.lockVersion })
     if (asset) await mutate(api, 'DELETE', `/api/admin/media/${asset.id}`)
+    await visitor.close()
   }
 })
 

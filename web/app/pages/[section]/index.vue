@@ -22,8 +22,8 @@ useSeoMeta({ title: '全部文章' })
 <template>
   <div class="wrap collection">
     <header class="collection-hero">
-      <span class="eyebrow">JOURNAL</span>
       <h1>全部文章</h1>
+      <span v-if="data && !error" class="count-note" aria-live="polite">{{ data.total }} 篇</span>
     </header>
     <div class="collection-toolbar">
       <div class="filter-pills">
@@ -54,6 +54,7 @@ useSeoMeta({ title: '全部文章' })
         class="collection-search"
         field-label="搜索文章"
         search-label="文章内搜索"
+        trigger-label="筛选文章"
         allow-empty
         :collapse-on-submit="false"
         @search="filter('q', $event)"

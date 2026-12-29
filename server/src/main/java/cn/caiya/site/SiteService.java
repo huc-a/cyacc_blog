@@ -2,6 +2,7 @@ package cn.caiya.site;
 
 import cn.caiya.common.*;
 import cn.caiya.media.MediaMapper;
+import cn.caiya.site.SiteSettings.Appearance;
 import cn.caiya.system.AuditService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -26,14 +27,28 @@ public class SiteService {
   public Map<String, Object> read() {
     var row = mapper.read();
     try {
-      return Map.of(
-          "settings",
-          json.readValue(row.get("settings").toString(), SiteSettings.class),
-          "lockVersion",
-          row.get("lock_version"));
+      SiteSettings settings = json.readValue(row.get("settings").toString(), SiteSettings.class);
+      // Old rows remain untouched until an administrator explicitly saves the settings.
+      Appearance theme = settings.appearance();
+      if (theme == null) theme = Appearance.DEFAULT.withLegacyBanner(settings.background());
+      return Map.of("settings", settings.withAppearance(theme), "lockVersion", row.get("lock_version"));
     } catch (JacksonException e) {
       throw new IllegalStateException("Invalid site settings schema", e);
     }
+  }
+
+  private SiteSettings normalizeForSave(SiteSettings settings) {
+    Appearance requested = settings.appearance();
+    String legacy = settings.background();
+    if (requested != null && (legacy == null || legacy.equals(requested.legacyBackground())))
+      return settings.withAppearance(requested);
+
+    // Older clients either omit appearance or echo it unchanged while editing background.
+    // Keep their banner edit without resetting color/mode. Explicit new edits take priority.
+    var current = (SiteSettings) read().get("settings");
+    if (requested == null || requested.equals(current.appearance()))
+      requested = current.appearance().withLegacyBanner(legacy);
+    return settings.withAppearance(requested);
   }
 
   @Transactional
@@ -51,13 +66,14 @@ public class SiteService {
     if (settings.defaultCoverAssetId() != null
         && media.lock(settings.defaultCoverAssetId()) == null)
       throw new ApiException(400, "默认封面图片不存在");
+    SiteSettings normalized = normalizeForSave(settings);
     try {
-      if (mapper.save(json.writeValueAsString(settings), version) != 1)
+      if (mapper.save(json.writeValueAsString(normalized), version) != 1)
         throw ApiException.conflict();
     } catch (JacksonException e) {
       throw new ApiException(400, "配置格式无效");
     }
     audit.record("site.update", "site", 0);
-    return read();
+    return Map.of("settings", normalized, "lockVersion", version + 1);
   }
 }

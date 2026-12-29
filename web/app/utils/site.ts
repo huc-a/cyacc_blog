@@ -18,6 +18,7 @@ export const defaultSite: SiteSettings = {
   headline: '山色入笺，日常成诗。',
   subtitle: '记录技术里的发现，也收藏生活中值得停留的片刻。',
   background: 'mist',
+  appearance: { banner: 'coast', color: 'sky', mode: 'light' },
   backgroundAssetId: null,
   glassOpacity: 0.66,
   articleOpacity: 0.88,

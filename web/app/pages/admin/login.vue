@@ -119,10 +119,6 @@ async function submit() {
 .captcha-field label {
   margin-bottom: 9px;
 }
-.login-card {
-  margin-top: 60px;
-  margin-bottom: 35px;
-}
 @media (max-width: 400px) {
   .login-card .captcha-refresh {
     flex-basis: 126px;
@@ -143,8 +139,10 @@ async function submit() {
     <div class="landscape" />
     <NuxtLink to="/" class="login-back">← 回到博客</NuxtLink>
     <section class="login-card glass">
-      <div class="avatar">{{ Array.from(appearance.name)[0] }}</div>
-      <span class="eyebrow">{{ appearance.name }}</span>
+      <div class="login-brand">
+        <span class="brand-mark">{{ Array.from(appearance.name)[0] }}</span>
+        {{ appearance.name }}
+      </div>
       <h1>管理员登录</h1>
       <form @submit.prevent="submit">
         <label for="username">管理员账号</label>

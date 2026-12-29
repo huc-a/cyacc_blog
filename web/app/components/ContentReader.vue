@@ -6,15 +6,68 @@ const props = defineProps<{ item: Content }>()
 const { data: site } = useNuxtData<import('~/types').SiteSettings>('site-settings')
 const title = computed(() => props.item.title)
 const source = computed(() => props.item.bodyMarkdown || '')
-const rendered = computed(() => renderMarkdown(source.value))
+const rendered = computed(() => renderMarkdown(source.value, false, title.value))
+const paper = ref<HTMLElement>()
+const cover = ref<HTMLDialogElement>()
+const mobileToc = ref<HTMLDetailsElement>()
+const sidebar = ref<HTMLElement>()
+const activeSection = ref('')
+const progress = ref(0)
+let headings: HTMLElement[] = []
+let observer: ResizeObserver | undefined
+let frame = 0
+function updateReading() {
+  frame = 0
+  if (!paper.value) return
+  const { top, height } = paper.value.getBoundingClientRect()
+  const start = 110
+  progress.value = Math.round(Math.min(1, Math.max(0, (start - top) / Math.max(1, height - window.innerHeight + start))) * 100)
+  // Find the last heading above the reading line without walking the entire document on scroll.
+  let low = 0, high = headings.length
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2)
+    if (headings[mid]!.getBoundingClientRect().top <= start + 8) low = mid + 1
+    else high = mid
+  }
+  activeSection.value = headings[progress.value === 100 ? headings.length - 1 : low - 1]?.id ?? ''
+}
+function scheduleUpdate() {
+  if (!frame) frame = requestAnimationFrame(updateReading)
+}
+function collectHeadings() {
+  headings = Array.from(paper.value?.querySelectorAll<HTMLElement>('.prose [id]') ?? [])
+  scheduleUpdate()
+}
+onMounted(() => {
+  collectHeadings()
+  observer = new ResizeObserver(scheduleUpdate)
+  if (paper.value) observer.observe(paper.value)
+  window.addEventListener('scroll', scheduleUpdate, { passive: true })
+  window.addEventListener('resize', scheduleUpdate)
+})
+watch(rendered, collectHeadings, { flush: 'post' })
+watch(activeSection, () => {
+  const panel = sidebar.value
+  const link = panel?.querySelector<HTMLElement>('[aria-current]')
+  if (!panel || !link || !panel.clientHeight) return
+  const offset = link.getBoundingClientRect().top - panel.getBoundingClientRect().top
+  if (offset < 0 || offset + link.offsetHeight > panel.clientHeight)
+    panel.scrollTop += offset - panel.clientHeight / 3
+}, { flush: 'post' })
+onUnmounted(() => {
+  observer?.disconnect()
+  cancelAnimationFrame(frame)
+  window.removeEventListener('scroll', scheduleUpdate)
+  window.removeEventListener('resize', scheduleUpdate)
+})
 const reading = useCookie<{ size: number; sans: boolean; focus: boolean }>('reading-preferences', {
-  default: () => ({ size: 0, sans: false, focus: false }),
+  default: () => ({ size: 0, sans: true, focus: false }),
   maxAge: 31536000,
   sameSite: 'lax'
 })
 const defaultSize = computed(() => site.value?.fontSize || 19)
 if (!reading.value || typeof reading.value !== 'object' || Array.isArray(reading.value)) {
-  reading.value = { size: 0, sans: false, focus: false }
+  reading.value = { size: 0, sans: true, focus: false }
 }
 const fontSize = computed(() =>
   Number.isInteger(reading.value.size) && reading.value.size >= 16 && reading.value.size <= 25
@@ -34,6 +87,7 @@ useHead({ link: [{ rel: 'canonical', href: new URL(route.path, config.public.sit
 </script>
 <template>
   <div class="wrap reading" :class="{ focused: reading.focus }">
+    <div class="read-progress" aria-hidden="true" :style="{ transform: 'scaleX(' + progress / 100 + ')' }" />
     <div class="breadcrumb">
       <NuxtLink to="/">首页</NuxtLink>
       <span>/</span>
@@ -41,6 +95,7 @@ useHead({ link: [{ rel: 'canonical', href: new URL(route.path, config.public.sit
     </div>
     <div class="read-grid" :class="{ single: !rendered.headings.length || reading.focus }">
       <article
+        ref="paper"
         class="reading-paper glass"
         :style="{
           '--reading-size': `${fontSize}px`,
@@ -48,15 +103,26 @@ useHead({ link: [{ rel: 'canonical', href: new URL(route.path, config.public.sit
         }"
       >
         <header class="article-header">
-          <span class="eyebrow">JOURNAL</span>
-          <h1>{{ title }}</h1>
           <div class="article-meta">
             <span v-if="item.categoryName" class="badge">{{ item.categoryName }}</span>
             <span>{{ (site || defaultSite).author }}</span>
             <time :datetime="item.lastPublishedAt">{{ dateText(item.lastPublishedAt) }}</time>
             <span>{{ duration }} 分钟阅读</span>
           </div>
-          <p v-if="item.summary" class="article-summary">{{ item.summary }}</p>
+          <h1 :id="rendered.titleId">{{ title }}</h1>
+          <div v-if="item.summary || (item.coverAssetId && !reading.focus)" class="article-intro">
+            <template v-if="item.coverAssetId && !reading.focus">
+              <button type="button" class="cover-zoom" aria-label="放大文章封面" aria-haspopup="dialog" @click="cover?.showModal()">
+                <img :src="`/api/public/media/${item.coverAssetId}?variant=display`" alt="" />
+                <SiteIcon name="expand" />
+              </button>
+              <dialog ref="cover" class="full-cover" aria-label="文章封面" @click.self="cover?.close()">
+                <img :src="`/api/public/media/${item.coverAssetId}?variant=display`" :alt="title" />
+                <button aria-label="关闭封面" @click="cover?.close()"><SiteIcon name="close" /></button>
+              </dialog>
+            </template>
+            <p v-if="item.summary" class="article-summary">{{ item.summary }}</p>
+          </div>
           <div class="reading-tools">
             <span>阅读设置</span>
             <button
@@ -81,16 +147,11 @@ useHead({ link: [{ rel: 'canonical', href: new URL(route.path, config.public.sit
             </button>
           </div>
         </header>
-        <img
-          v-if="item.coverAssetId"
-          class="reader-cover"
-          :src="`/api/public/media/${item.coverAssetId}?variant=display`"
-          :alt="item.title"
-        />
-        <details v-if="rendered.headings.length && !reading.focus" class="mobile-toc">
-          <summary>本文目录</summary>
+        <details v-if="rendered.headings.length && !reading.focus" ref="mobileToc" class="mobile-toc">
+          <summary>本文目录 · {{ rendered.headings.length }} 节</summary>
           <nav class="toc">
-            <a v-for="h in rendered.headings" :key="h.id" :href="'#' + h.id" :class="{ nested: h.level > 2 }">
+            <a v-for="h in rendered.headings" :key="h.id" :href="'#' + h.id" :class="{ nested: h.level > 2 }"
+              :aria-current="activeSection === h.id ? 'location' : undefined" @click="mobileToc?.removeAttribute('open')">
               {{ h.text }}
             </a>
           </nav>
@@ -121,11 +182,12 @@ useHead({ link: [{ rel: 'canonical', href: new URL(route.path, config.public.sit
           <NuxtLink to="/articles">← 返回文章</NuxtLink>
         </footer>
       </article>
-      <aside v-if="rendered.headings.length && !reading.focus" class="reader-sidebar">
+      <aside v-if="rendered.headings.length && !reading.focus" ref="sidebar" class="reader-sidebar">
         <section class="glass panel">
-          <h2 class="section-title">本文目录 / CONTENTS</h2>
+          <h2 class="section-title">本文目录 <small>已读 {{ progress }}%</small></h2>
           <nav class="toc">
-            <a v-for="h in rendered.headings" :key="h.id" :href="`#${h.id}`" :class="{ nested: h.level > 2 }">
+            <a v-for="h in rendered.headings" :key="h.id" :href="`#${h.id}`" :class="{ nested: h.level > 2 }"
+              :aria-current="activeSection === h.id ? 'location' : undefined">
               {{ h.text }}
             </a>
           </nav>

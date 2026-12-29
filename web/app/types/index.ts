@@ -12,7 +12,13 @@ export interface Content {
 }
 export type ContentNeighbor = Pick<Content, 'id' | 'contentType' | 'slug' | 'title'>
 export interface Page<T> { items: T[]; total: number; page: number; size: number }
+export interface SiteAppearance {
+  banner: 'coast' | 'wallpaper' | 'plain'
+  color: 'sky' | 'mint' | 'lilac' | 'rose' | 'amber'
+  mode: 'light' | 'dark' | 'system'
+}
 export interface SiteSettings {
+  appearance: SiteAppearance
   name: string; description: string; author: string; bio: string; github: string; email: string;
   footer: string; headline: string; subtitle: string; background: 'mist' | 'blue' | 'dusk';
   backgroundAssetId: number | null; glassOpacity: number; articleOpacity: number; blur: number;

@@ -1,6 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import { renderMarkdown } from '../app/utils/markdown'
 describe('shared safe Markdown renderer', () => {
+  it('deduplicates only a matching leading H1 and preserves existing anchors', () => {
+    const md = '# 技术笔记\n\n引言\n\n## 技术笔记\n\n正文'
+    const result = renderMarkdown(md, false, '技术笔记')
+    expect(result.titleId).toBe('技术笔记')
+    expect(result.headings.map(h => h.id)).toEqual(['技术笔记-2'])
+    expect(result.html).toMatch(/^<p>引言/)
+    for (const body of ['## 技术笔记', '# 其他章节', '引言\n\n# 技术笔记']) {
+      expect(renderMarkdown(body, false, '技术笔记').headings).toHaveLength(1)
+    }
+    expect(renderMarkdown(md, true).headings).toHaveLength(2)
+  })
   it('treats raw HTML and script as text', () => {
     const { html } = renderMarkdown('<script>alert(1)</script>\n<img src=x onerror=alert(1)>')
     expect(html).not.toContain('<script>'); expect(html).not.toContain('<img src=x')

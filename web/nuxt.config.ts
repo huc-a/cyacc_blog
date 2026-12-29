@@ -7,7 +7,7 @@ export default defineNuxtConfig({
     apiBase: 'http://127.0.0.1:8080',
     public: { siteUrl: 'http://localhost:3000', umamiScriptUrl: '', umamiWebsiteId: '' }
   },
-  app: { head: { htmlAttrs: { lang: 'zh-CN' }, meta: [{ name: 'theme-color', content: '#697655' }], link: [{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }] } },
+  app: { head: { htmlAttrs: { lang: 'zh-CN' }, meta: [{ name: 'theme-color', content: '#2489ed' }], link: [{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }] } },
   routeRules: {
     '/admin': { ssr: false },
     '/admin/**': { ssr: false },

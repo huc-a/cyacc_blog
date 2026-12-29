@@ -1,9 +1,10 @@
 <script setup lang="ts">
 const props = withDefaults(
-  defineProps<{ fieldLabel?: string; searchLabel?: string; allowEmpty?: boolean; collapseOnSubmit?: boolean }>(),
+  defineProps<{ fieldLabel?: string; searchLabel?: string; triggerLabel?: string; allowEmpty?: boolean; collapseOnSubmit?: boolean }>(),
   {
     fieldLabel: '搜索内容',
     searchLabel: '站内搜索',
+    triggerLabel: '搜索',
     allowEmpty: false,
     collapseOnSubmit: true
   }
@@ -76,13 +77,13 @@ onUnmounted(() => document.removeEventListener('pointerdown', outside))
       :disabled="!ready"
       :type="open ? 'submit' : 'button'"
       class="search-trigger quiet"
-      :aria-label="open ? '提交搜索' : '搜索'"
+      :aria-label="open ? '提交搜索' : triggerLabel"
       :aria-expanded="open"
       :aria-controls="id"
       @click="show"
     >
       <SiteIcon name="search" />
-      <span v-if="!open">搜索</span>
+      <span v-if="!open">{{ triggerLabel }}</span>
     </button>
   </form>
 </template>

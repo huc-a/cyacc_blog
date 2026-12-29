@@ -3,9 +3,9 @@ import '~/assets/admin.css'
 import { NConfigProvider, NMessageProvider, NDialogProvider, zhCN, dateZhCN } from 'naive-ui'
 const overrides = {
   common: {
-    primaryColor: '#54703f',
-    primaryColorHover: '#5f7d47',
-    primaryColorPressed: '#435c33',
+    primaryColor: '#245d50',
+    primaryColorHover: '#326f60',
+    primaryColorPressed: '#19483c',
     borderRadius: '10px',
     fontFamily: 'var(--ui-font)'
   }
@@ -14,7 +14,7 @@ useSeoMeta({ robots: 'noindex,nofollow', titleTemplate: (title) => `${title || '
 </script>
 <template>
   <NConfigProvider :locale="zhCN" :date-locale="dateZhCN" :theme-overrides="overrides">
-    <NMessageProvider>
+    <NMessageProvider :max="1" placement="bottom" :duration="2400">
       <NDialogProvider>
         <AdminShell><slot /></AdminShell>
       </NDialogProvider>

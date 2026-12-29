@@ -23,7 +23,7 @@ const dayKey = (day: number) => `${month.value}-${String(day).padStart(2, '0')}`
 <template>
   <section class="glass panel calendar-panel">
     <div class="panel-heading">
-      <h2>日历</h2>
+      <h2><SiteIcon name="calendar" />日历</h2>
       <span class="eyebrow">按日期浏览</span>
     </div>
     <div class="calendar-head">
@@ -46,6 +46,6 @@ const dayKey = (day: number) => `${month.value}-${String(day).padStart(2, '0')}`
         <span v-else :class="{ today: now === dayKey(d) }">{{ d }}</span>
       </template>
     </div>
-    <p class="calendar-note">点击标记日期查看当日首发文章</p>
+
   </section>
 </template>

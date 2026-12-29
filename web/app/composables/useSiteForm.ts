@@ -1,12 +1,15 @@
 import { useMessage } from 'naive-ui'
 import type { SiteSettings } from '~/types'
+import { normalizeAppearance } from '~/utils/appearance'
 
 export type SiteFormData = { settings: SiteSettings; lockVersion: number }
 
 export function useSiteForm(loaded: SiteFormData, uploading: Ref<boolean>, savedMessage: string) {
-  const settings = ref(loaded.settings)
+  // Old sites store only the legacy background key. Normalizing before the
+  // snapshot keeps both settings screens clean until an admin makes an edit.
+  const settings = ref({ ...loaded.settings, appearance: normalizeAppearance(loaded.settings) })
   const version = ref(loaded.lockVersion)
-  const snapshot = ref(JSON.stringify(loaded.settings))
+  const snapshot = ref(JSON.stringify(settings.value))
   const dirty = computed(() => snapshot.value !== JSON.stringify(settings.value))
   const busy = ref(false)
   const canSave = computed(() => dirty.value && !uploading.value && !busy.value)
@@ -30,9 +33,11 @@ export function useSiteForm(loaded: SiteFormData, uploading: Ref<boolean>, saved
         body: { settings: JSON.parse(submitted), lockVersion: version.value }
       })
       version.value = result.lockVersion
-      if (submitted === JSON.stringify(settings.value)) settings.value = result.settings
-      snapshot.value = JSON.stringify(result.settings)
-      publicSettings.value = { ...result.settings }
+      const saved = { ...result.settings, appearance: normalizeAppearance(result.settings) }
+      if (submitted === JSON.stringify(settings.value)) settings.value = saved
+      else settings.value.background = saved.background
+      snapshot.value = JSON.stringify(saved)
+      publicSettings.value = { ...saved, appearance: { ...saved.appearance } }
       message.success(savedMessage)
     } catch (e) {
       message.error(errorText(e))

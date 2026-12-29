@@ -60,33 +60,33 @@ async function signOut() {
       </NuxtLink>
       <nav class="admin-nav" aria-label="管理导航">
         <NuxtLink to="/admin/dashboard">
-          <span>◇</span>
+          <SiteIcon name="dashboard" />
           工作台
         </NuxtLink>
         <NuxtLink to="/admin/analytics">
-          <span>▥</span>
+          <SiteIcon name="chart" />
           数据统计
         </NuxtLink>
         <div class="nav-group">内容</div>
-        <NuxtLink to="/admin/articles">
-          <span>▤</span>
+        <NuxtLink to="/admin/articles" :class="{ 'router-link-active': route.path.startsWith('/admin/editor/') }">
+          <SiteIcon name="article" />
           文章管理
         </NuxtLink>
         <NuxtLink to="/admin/taxonomy">
-          <span>⌗</span>
+          <SiteIcon name="tags" />
           分类与标签
         </NuxtLink>
         <div class="nav-group">站点</div>
         <NuxtLink to="/admin/media">
-          <span>◫</span>
+          <SiteIcon name="image" />
           媒体库
         </NuxtLink>
         <NuxtLink to="/admin/site-info">
-          <span>◎</span>
+          <SiteIcon name="globe" />
           网站信息
         </NuxtLink>
         <NuxtLink to="/admin/settings">
-          <span>⚙</span>
+          <SiteIcon name="settings" />
           系统设置
         </NuxtLink>
         <div class="nav-group">系统</div>
@@ -95,11 +95,11 @@ async function signOut() {
           管理员资料
         </NuxtLink>
         <NuxtLink to="/admin/accounts">
-          <span>♙</span>
+          <SiteIcon name="accounts" />
           账号管理
         </NuxtLink>
         <NuxtLink to="/admin/logs">
-          <span>≡</span>
+          <SiteIcon name="logs" />
           操作日志
         </NuxtLink>
       </nav>
@@ -109,7 +109,7 @@ async function signOut() {
           <strong>{{ account?.displayName || '管理员' }}</strong>
           <small>把想法，慢慢写下来。</small>
         </div>
-        <button @click="signOut" aria-label="退出登录" title="退出登录">↪</button>
+        <button @click="signOut" aria-label="退出登录" title="退出登录"><SiteIcon name="logout" /></button>
       </div>
     </aside>
     <div class="admin-main">
@@ -123,7 +123,7 @@ async function signOut() {
             @click="toggleMenu"
             aria-label="打开管理导航"
           >
-            ☰
+            <SiteIcon name="menu" />
           </button>
           <span>
             管理后台

@@ -35,6 +35,15 @@
 为兼容旧链接仍接受 `home=true`。当前首页模块固定为文章。
 
 - `GET /api/public/site` 公开配置；`GET /api/admin/site` 返回 settings 和 lockVersion；`PUT /api/admin/site` 原子更新同结构。未知字段拒绝。
+- 公开配置使用 ETag 重新验证。管理员保存时提交完整的 `settings.appearance`，访客在浏览器中选择的外观不写入该接口。
+
+  | 字段 | 可选值 | 默认值 |
+  | --- | --- | --- |
+  | `banner` | `coast` 夏日海岸、`wallpaper` 站点壁纸、`plain` 简洁 | `coast` |
+  | `color` | `sky`、`mint`、`lilac`、`rose`、`amber` | `sky` |
+  | `mode` | `light`、`dark`、`system` | `light` |
+
+  读取旧配置时，`background` 的 `mist`、`blue`、`dusk` 分别映射到上述三种横幅。选择壁纸但没有 `backgroundAssetId` 时，前台暂时展示海岸插画，保留原选择。旧客户端省略 `appearance` 时保留已保存的主题色和明暗模式。
 - v1.1.0 站点字段：`avatarAssetId`（可空、引用媒体）、`icpNumber`（最多 80 字符、空值不展示）、`navTopOpacity`（0–1，默认 0）、`navScrolledOpacity`（0.5–1，默认 0.92）。壁纸继续使用 `backgroundAssetId`。保存时传完整 settings 和最新 lockVersion。
 - v1.4.0 新增 `policeNumber`（可空字符串；完整格式为地区简称、公网安备、14 位数字及“号”，最多 80 字符）。空值时前台显示“公安备案办理中”；正式号码链接到公安备案查询。`loginBackgroundAssetId` 可空，为登录页独立壁纸；空值时沿用博客背景，保存后可匿名读取，使用中的壁纸不可删除。
 - `GET /api/public/taxonomy`、`GET /api/admin/taxonomy`；`POST/PUT/DELETE /api/admin/taxonomy/tags[/{id}]` 管理词汇，已引用词汇不可删除。

@@ -1,5 +1,6 @@
 package cn.caiya.site;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.List;
 
@@ -13,7 +14,8 @@ public record SiteSettings(
     @NotNull @Size(max = 300) String footer,
     @NotBlank @Size(max = 120) String headline,
     @NotNull @Size(max = 300) String subtitle,
-    @NotNull @Pattern(regexp = "mist|blue|dusk") String background,
+    @Pattern(regexp = "mist|blue|dusk") String background,
+    @Valid Appearance appearance,
     @Positive Long backgroundAssetId,
     @DecimalMin("0.60") @DecimalMax("0.98") double glassOpacity,
     @DecimalMin("0.80") @DecimalMax("0.99") double articleOpacity,
@@ -29,11 +31,44 @@ public record SiteSettings(
         String policeNumber,
     @Positive Long loginBackgroundAssetId,
     @Positive Long defaultCoverAssetId) {
+  public record Appearance(
+      @NotNull @Pattern(regexp = "coast|wallpaper|plain") String banner,
+      @NotNull @Pattern(regexp = "sky|mint|lilac|rose|amber") String color,
+      @NotNull @Pattern(regexp = "light|dark|system") String mode) {
+    static final Appearance DEFAULT = new Appearance("coast", "sky", "light");
+
+    Appearance withLegacyBanner(String background) {
+      if (background == null) return this;
+      String mapped = switch (background) {
+        case "blue" -> "wallpaper";
+        case "dusk" -> "plain";
+        default -> "coast";
+      };
+      return new Appearance(mapped, color, mode);
+    }
+
+    String legacyBackground() {
+      return switch (banner) {
+        case "wallpaper" -> "blue";
+        case "plain" -> "dusk";
+        default -> "mist";
+      };
+    }
+  }
+
   public SiteSettings {
     blur = blur == null ? 0 : blur;
     icpNumber = icpNumber == null ? "" : icpNumber;
     policeNumber = policeNumber == null ? "" : policeNumber.strip();
     navTopOpacity = navTopOpacity == null ? 0.0 : navTopOpacity;
     navScrolledOpacity = navScrolledOpacity == null ? 0.92 : navScrolledOpacity;
+  }
+
+  SiteSettings withAppearance(Appearance theme) {
+    return new SiteSettings(
+        name, description, author, bio, github, email, footer, headline, subtitle,
+        theme.legacyBackground(), theme, backgroundAssetId, glassOpacity, articleOpacity, blur,
+        fontSize, lineHeight, homeModules, avatarAssetId, icpNumber, navTopOpacity,
+        navScrolledOpacity, policeNumber, loginBackgroundAssetId, defaultCoverAssetId);
   }
 }

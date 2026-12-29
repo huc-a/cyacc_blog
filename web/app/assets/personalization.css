@@ -3,7 +3,7 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  height: 34px;
+  height: 40px;
   margin: 0;
 }
 .search-trigger {
@@ -12,8 +12,9 @@
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
-  padding: 7px;
-  height: 32px;
+  padding: 8px;
+  min-width: 40px;
+  height: 40px;
 }
 .search-trigger .site-icon,
 .search-close .site-icon {
@@ -24,7 +25,7 @@
   display: flex;
   align-items: center;
   width: 166px;
-  height: 32px;
+  height: 40px;
   overflow: hidden;
   border-bottom: 1px solid #65704e80;
   background: #faf7eb20;
@@ -33,12 +34,12 @@
   flex: 1;
   min-width: 0;
   width: 0;
-  height: 30px;
+  height: 38px;
   border: 0;
   border-radius: 0;
   background: none;
   padding: 5px 6px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .search-field input:focus {
   outline: none;
@@ -50,7 +51,7 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  padding: 6px;
+  padding: 10px;
 }
 .inline-search-reveal-enter-active,
 .inline-search-reveal-leave-active {
@@ -69,14 +70,15 @@
 }
 .collection-search {
   margin-left: auto;
-  font-size: 12px;
+  color: var(--accent);
+  font-size: 14px;
 }
 .collection-search-state {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: 14px;
   margin: -8px 5px 18px;
 }
 .collection-search-state button {

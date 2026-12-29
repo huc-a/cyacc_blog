@@ -3,6 +3,8 @@ package cn.caiya.site;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.*;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -17,8 +19,13 @@ public class SiteController {
       @NotNull @Valid SiteSettings settings, @NotNull @PositiveOrZero Long lockVersion) {}
 
   @GetMapping("/api/public/site")
-  public Object publicSite() {
-    return service.read().get("settings");
+  public ResponseEntity<SiteSettings> publicSite() {
+    var site = service.read();
+    // Revalidate settings immediately after a save, independently of article list caching.
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.noCache().cachePublic())
+        .eTag("W/\"site-v2-" + site.get("lockVersion") + "\"")
+        .body((SiteSettings) site.get("settings"));
   }
 
   @GetMapping("/api/admin/site")
