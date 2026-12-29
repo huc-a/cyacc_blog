@@ -27,7 +27,7 @@ public class PublicCachePolicy implements ResponseBodyAdvice<Object> {
         && request.getURI().getPath().startsWith("/api/public/")
         && response instanceof ServletServerHttpResponse servlet
         && servlet.getServletResponse().getStatus() == 200
-        && !response.getHeaders().containsKey(HttpHeaders.CACHE_CONTROL)) {
+        && !response.getHeaders().containsHeader(HttpHeaders.CACHE_CONTROL)) {
       response.getHeaders().setCacheControl("public, max-age=60, stale-while-revalidate=300");
     }
     return body;
