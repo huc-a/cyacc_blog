@@ -128,10 +128,7 @@ public class SecurityConfig {
         .headers(
             h ->
                 h.contentSecurityPolicy(
-                        c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
-                    // Cache policy is owned by CachePolicyFilter (public reads are cacheable, the
-                    // rest stays no-store).
-                    .cacheControl(c -> c.disable()))
+                        c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
         .addFilterBefore(
             new LoginProtectionFilter(
                 protection, captcha, json, captchaAlwaysRequired, trustForwardedHeaders),

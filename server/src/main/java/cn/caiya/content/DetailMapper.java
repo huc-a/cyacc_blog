@@ -9,12 +9,6 @@ public interface DetailMapper {
 
   void save(@Param("id") long id, @Param("input") ContentInput input);
 
-  @Update(
-      "UPDATE content_revision SET"
-          + " cover_asset_id=#{input.coverAssetId},category_id=#{input.categoryId} WHERE id=#{id}"
-          + " AND revision_state='editing'")
-  void metadata(@Param("id") long id, @Param("input") ContentInput input);
-
   @Delete("DELETE FROM revision_tag WHERE revision_id=#{id}")
   void clearTags(long id);
 
@@ -25,9 +19,6 @@ public interface DetailMapper {
       "SELECT t.id,t.name,t.slug FROM tag t JOIN revision_tag rt ON t.id=rt.tag_id WHERE"
           + " rt.revision_id=#{id} ORDER BY t.name")
   List<Map<String, Object>> tags(long id);
-
-  @Select("SELECT category_id FROM content_revision WHERE id=#{id}")
-  Long categoryId(long id);
 
   @Select("SELECT EXISTS(SELECT 1 FROM category WHERE id=#{id})")
   boolean categoryExists(long id);

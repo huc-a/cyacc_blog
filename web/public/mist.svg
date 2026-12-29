@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1100 320" width="1100" height="320">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#e0e6dc"/><stop offset=".54" stop-color="#faf0d9"/><stop offset="1" stop-color="#b3c9b9"/>
+    </linearGradient>
+    <linearGradient id="wash" x2="0" y2="1">
+      <stop stop-color="#488074"/><stop offset=".95" stop-color="#d7e1cf"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#f6f1dc"/><stop offset="1" stop-color="#8bb3a6"/></linearGradient>
+    <linearGradient id="mist"><stop stop-color="#f0eddd"/><stop offset=".28" stop-color="#f0eddd" stop-opacity=".96"/><stop offset=".7" stop-color="#f0eddd" stop-opacity="0"/></linearGradient>
+    <filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".6" numOctaves="3" stitchTiles="stitch"/></filter>
+    <filter id="ridge" x="-10%" y="-15%" width="120%" height="130%"><feTurbulence baseFrequency=".035 .09" numOctaves="4" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="11"/></filter>
+    <path id="pine" d="M0 0l-2-29-8 1 4-5-9 2 9-9-5 1 8-10-6 2 7-11-4 1 6-20 4 17-2-1 6 13-5-2 8 12-6-2 9 10-10-2 4 5-6-2L1 0z"/>
+    <g id="grove"><use xlink:href="#pine"/><use xlink:href="#pine" transform="translate(9 -1) scale(.7)"/><use xlink:href="#pine" transform="translate(18 2) scale(.86)"/><use xlink:href="#pine" transform="translate(26 3) scale(.55)"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1100v320H0z"/>
+  <circle cx="805" cy="96" r="44" fill="#dc704c"/>
+  <path fill="#fff5db" opacity=".48" d="M664 106q184-11 242-5l-159 5 109 1-19 2zM779 84l122-7 75 4z"/>
+  <g filter="url(#ridge)">
+    <path fill="#99b4ab" opacity=".55" d="M185 231L360 181 416 174 497 131 530 136 609 90 640 111 660 107 716 142 740 136 784 154 824 146 902 96 931 95 983 60 990 65 1026 39 1052 54 1120 20V230Z"/>
+    <path fill="url(#wash)" d="M346 203L441 186 503 159 521 164 591 137 630 160 661 151 695 167 739 174 770 182 857 167 918 126 943 127 1013 81 1041 86 1086 61 1112 73V236H330z"/>
+    <path fill="#659488" d="M732 212L827 178 854 180 903 161 932 163 969 145 1005 135 1057 99 1110 89V231Z"/>
+    <path fill="#47796f" d="M221 224L316 212 464 151 491 159 528 178 566 174 650 208 735 226Z"/>
+    <path fill="#35685f" d="M820 227L956 187 996 177 1042 149 1083 143 1117 116V228Z"/>
+  </g>
+  <path fill="url(#lake)" d="M0 222h1100v98H0z"/>
+  <path fill="#fffbe7" d="M604 224h357l-235 4zM719 234h124l-56 2zM794 242h73l-84 2zM694 274h111l-55 2zM758 282h66l-80 2zM603 260h115l-91 2zM830 256h104l-32 2z"/>
+  <path fill="#548377" d="M0 194l376 2 114-14 123 34 79 15-222 9-290 6H0z"/>
+  <g fill="#29594f">
+    <path d="M0 212l415-8 38 6 49-2 74 17 70 13-200 9-190 42H0z"/>
+    <use xlink:href="#grove" transform="translate(461 226) scale(.8)"/><use xlink:href="#grove" transform="translate(496 221) scale(.5)"/><use xlink:href="#grove" transform="translate(520 227) scale(.42)"/><use xlink:href="#grove" transform="translate(549 230) scale(.29)"/>
+    <path d="M857 236l114-25 43-14 37-3 49-33v86z"/>
+    <use xlink:href="#grove" transform="translate(1012 209) scale(.76)"/><use xlink:href="#grove" transform="translate(988 214) scale(.52)"/>
+  </g>
+  <g fill="#183f38">
+    <path d="M817 320l93-31 31-4 59-25 21 3 48-38 31-6v101z"/>
+    <use xlink:href="#grove" transform="translate(1066 276) scale(2.1)"/><use xlink:href="#grove" transform="translate(1031 285) scale(1.38)"/><use xlink:href="#grove" transform="translate(1004 281) scale(.81)"/><use xlink:href="#grove" transform="translate(964 288) scale(.62)"/><use xlink:href="#grove" transform="translate(930 301) scale(.57)"/>
+    <path d="M721 260q21 4 50-1l-9 6h-32zM741 260l4-12 5 12zM741 249l5-4 4 4z"/><path stroke="#183f38" d="M745 252l-15 14"/>
+    <path d="M673 72q8-1 12 4 4-9 13-8-10 4-12 12-6-6-13-8m33-14q5-1 9 2 3-5 9-4-7 2-9 7zm-56 32q6-2 9 1 4-5 11-4-7 2-11 8z"/>
+  </g>
+  <path fill="url(#mist)" d="M0 0h1100v320H0z"/>
+  <path filter="url(#paper)" opacity=".15" d="M0 0h1100v320H0z"/>
+</svg>

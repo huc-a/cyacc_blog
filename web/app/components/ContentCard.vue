@@ -1,18 +1,33 @@
 <script setup lang="ts">
 import type { Content } from '~/types'
-import { contentUrl, sectionOf, dateText } from '~/utils/site'
+import { contentUrl, dateText } from '~/utils/site'
 const props = defineProps<{ item: Content; compact?: boolean }>()
-const { data: siteData } = await useSite()
-const coverId = computed(() => props.item.coverAssetId || siteData.value?.defaultCoverAssetId || null)
+const { data: site } = useNuxtData<import('~/types').SiteSettings>('site-settings')
+const coverId = computed(() => props.item.coverAssetId || site.value?.defaultCoverAssetId)
 </script>
 <template>
-  <article class="content-card glass" :class="{ compact, 'has-cover': coverId }">
+  <article class="content-card glass" :class="{ compact }">
     <NuxtLink :to="contentUrl(item)" class="card-link" :aria-label="item.title">
-      <div class="card-visual">
-        <img v-if="coverId" class="card-cover" :src="`/api/public/media/${coverId}?variant=display`" alt="" loading="lazy">
-        <div class="card-inner"><h2>{{ item.title }}</h2><p>{{ item.summary }}</p></div>
+      <img
+        v-if="coverId"
+        class="card-cover"
+        :src="'/api/public/media/' + coverId + '?variant=display'"
+        alt=""
+        loading="lazy"
+        decoding="async"
+      />
+      <div class="card-inner">
+        <div class="card-meta">
+          <span class="badge">{{ item.categoryName || '文章' }}</span>
+          <time :datetime="item.lastPublishedAt">{{ dateText(item.lastPublishedAt) }}</time>
+        </div>
+        <h2>{{ item.title }}</h2>
+        <p v-if="item.summary">{{ item.summary }}</p>
+        <div v-if="item.tagNames?.length" class="card-tags">
+          <span v-for="tag in item.tagNames.slice(0, 3)" :key="tag" class="card-tag">#{{ tag }}</span>
+          <span v-if="item.tagNames.length > 3">+{{ item.tagNames.length - 3 }}</span>
+        </div>
       </div>
-      <div class="card-meta"><time :datetime="item.lastPublishedAt">{{ dateText(item.lastPublishedAt) }}</time><span class="badge">{{ item.categoryName || sectionOf(item.contentType).label }}</span><span v-for="tag in item.tagNames || item.tags?.map(tag => tag.name)" :key="tag" class="card-tag">#{{ tag }}</span><span class="read-link" aria-hidden="true">↗</span></div>
     </NuxtLink>
   </article>
 </template>

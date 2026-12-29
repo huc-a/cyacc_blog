@@ -17,6 +17,6 @@ public record ContentQuery(
   public ContentQuery {
     type = type == null ? "" : type;
     status = status == null ? "all" : status;
-    q = q == null ? "" : q;
+    q = q == null ? "" : q.strip();
   }
 }

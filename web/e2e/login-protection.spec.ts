@@ -55,7 +55,26 @@ test('real backend rejects a wrong captcha even when the password is correct', a
   await page.getByLabel('管理员账号').fill(admin.username)
   await page.getByLabel('密码', { exact: true }).fill(admin.password)
   await page.getByLabel('图片验证码').fill('00000')
-  await page.getByRole('button', { name: '登录管理后台' }).click()
+  async function submit() {
+    const response = page.waitForResponse(r => r.url().endsWith('/api/auth/login') && r.request().method() === 'POST')
+    await page.getByRole('button', { name: '登录管理后台', exact: true }).click()
+    return response
+  }
+  let response = await submit()
+  // A full suite can reach the server's ten logins per minute source limit.
+  if (response.status() === 429) {
+    await expect(page.getByRole('alert')).toContainText('登录尝试过于频繁')
+    const seconds = Number(response.headers()['retry-after'])
+    expect(seconds).toBeGreaterThan(0)
+    expect(seconds).toBeLessThanOrEqual(60)
+    test.setTimeout(test.info().timeout + seconds * 1000 + 5000)
+    await page.getByRole('button', { name: '登录管理后台', exact: true }).waitFor({ timeout: (seconds + 5) * 1000 })
+    await page.getByRole('button', { name: '换一张验证码' }).click()
+    await page.getByLabel('密码', { exact: true }).fill(admin.password)
+    await page.getByLabel('图片验证码').fill('00000')
+    response = await submit()
+  }
+  expect(response.status()).toBe(400)
   await expect(page.getByRole('alert')).toContainText('请输入正确的图片验证码')
   await expect(page).toHaveURL(/\/admin\/login/)
 })

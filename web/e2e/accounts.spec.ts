@@ -13,6 +13,7 @@ test('accounts: create, equal permissions, reset password, suspend, re-enable an
   await login(page.request)
   await page.goto('/admin/dashboard')
   await page.getByRole('link', { name: '账号管理', exact: false }).click()
+  await expect(page.getByRole('link', { name: '修改自己的资料 →' })).toHaveAttribute('href', '/admin/profile')
   const row = page.getByRole('row').filter({ hasText: username })
   try {
     await page.getByRole('button', { name: '添加账号' }).click()

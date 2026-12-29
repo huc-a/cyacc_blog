@@ -12,27 +12,27 @@
 
 ## 内容
 
-统一四类内容端点避免复制 API，类型通过 `type=article|work|tutorial|deal` 指定。
+数据库 V12 起只接受 `type=article`。查询时可省略类型。分页从 1 开始，每页最多 50 条，偏移量不得超过 10000。
 
 - `GET /api/public/contents?type=&q=&page=1&size=10` 仅公开冻结版本，返回 items/total/page/size。
 - 列表项包含 `tagNames` 字符串数组，用于卡片底部标签；公开列表读取已发布版本，管理列表读取当前工作版本，未发布的标签修改不会提前公开。
 - `GET /api/public/contents/{slug}` 公开详情；不存在、草稿、下线和回收站均为 404。
-- 公开详情的 `navigation` 返回 `{ previous, next }`；每项为 `{ id, contentType, slug, title }` 或 `null`。上一篇为同栏目更早发布的相邻内容，下一篇为更新的相邻内容，排序使用 `lastPublishedAt`、同时间按 ID，标题只读取已发布版本；跳过草稿、下线和回收站内容。教程章节仍按 `details.chapters` 顺序导航。
+- 公开详情的 `navigation` 返回 `{ previous, next }`；每项为 `{ id, contentType, slug, title }` 或 `null`。上一篇为同栏目更早发布的相邻内容，下一篇为更新的相邻内容，排序使用 `lastPublishedAt`、同时间按 ID，标题只读取已发布版本；跳过草稿、下线和回收站内容。
 - `GET /api/admin/contents?type=&status=all&q=&page=1&size=10`，status 支持 all/draft/published/offline/trash；draft 包含已发布但有工作稿的内容。
 - `GET /api/admin/contents/{id}` 返回工作稿（无工作稿时返回已发布版本），包括 lockVersion。
 - `POST /api/admin/contents` 创建；`PUT /api/admin/contents/{id}` 保存。
 - `POST /api/admin/contents/{id}/publish|offline|trash|restore`，请求 `{ lockVersion }`。
 - `GET /api/admin/contents/{id}/revisions` 获取历史摘要。
 
-阶段 1 内容请求：`{ type, slug, title, summary, bodyMarkdown, lockVersion, changeNote? }`。创建时 lockVersion=0，后续写操作须使用最新响应中的 lockVersion。slug 和 type 创建后固定。公开响应不返回工作版本指针或编辑锁。
+内容请求为 `{ type, slug?, title, summary, bodyMarkdown, lockVersion, changeNote?, categoryId?, tagIds?, coverAssetId?, galleryAssetIds? }`。创建时可省略 slug 自动分配数字地址，保存时需传原地址。创建时 lockVersion=0，后续写操作须使用最新响应中的 lockVersion。slug 和 type 创建后固定。公开响应不返回工作版本指针或编辑锁。
 
-恢复不会自动上线；恢复后需显式发布。公开查询暂不缓存，避免跨页面陈旧内容。
+恢复后需显式发布。公开列表可按 `categoryId`、`tagId` 和 `date`（上海时区首发日期）筛选，按最近发布时间及 ID 倒序。公开 JSON 的成功响应缓存 60 秒，可在后续 300 秒内后台刷新。公开媒体可缓存一年，草稿和未找到响应不缓存。
 
-阶段 2 扩展：内容请求增加 `tagIds/coverAssetId/galleryAssetIds/details`。详情按类型保存，教程 `details.chapters` 含 `chapterKey/slug/title/bodyMarkdown`，数组顺序即章节顺序。作品包含 demoUrl/sourceUrl/projectStatus/techStack，，羊毛包含 sourceUrl/claimUrl/benefitText/requirementsMarkdown/startsAt/endsAt。公开列表支持 tagId/date（上海时区）。
+`POST /api/admin/contents/import` 以 multipart 字段 `files` 批量导入 UTF-8 的 .md 或 .markdown 文件。一次 1 至 20 个，每个不超过 1 MB，请求总大小上限 6 MB。每个文件单独提交草稿，结果包含 `created`、`items` 和 `failed`。支持文首的 title、summary 或 description 与 tags 行内列表或多行列表，最多 30 个标签。编辑器的单篇导入只载入表单，仍须手动保存文章。
 
 ## 站点与管理
 
-公开内容列表支持 `home=true`，按站点 `homeModules` 限制类型；独立栏目和全站搜索不传此参数。
+为兼容旧链接仍接受 `home=true`。当前首页模块固定为文章。
 
 - `GET /api/public/site` 公开配置；`GET /api/admin/site` 返回 settings 和 lockVersion；`PUT /api/admin/site` 原子更新同结构。未知字段拒绝。
 - v1.1.0 站点字段：`avatarAssetId`（可空、引用媒体）、`icpNumber`（最多 80 字符、空值不展示）、`navTopOpacity`（0–1，默认 0）、`navScrolledOpacity`（0.5–1，默认 0.92）。壁纸继续使用 `backgroundAssetId`。保存时传完整 settings 和最新 lockVersion。
@@ -41,12 +41,11 @@
 - `GET/POST /api/admin/media` 分页查询/上传（multipart 字段 file）；`DELETE /api/admin/media/{id}` 删除未引用素材。
 - 图片支持 PNG/JPEG/GIF，输入最多 5 MB、单帧最多 1600 万像素且边长不超过 8000。GIF 最多 200 帧，画布面积乘帧数不超过 6400 万像素。全部重新编码，GIF 保留动画，处理后最多 10 MB；伪造类型和超限返回 400，引用中的素材删除返回 409。
 - `GET /api/admin/media/{id}/file` 管理预览；`GET /api/public/media/{id}` 仅公开内容或站点引用的媒体可读取。草稿素材不会提前公开。
-- `POST /api/admin/contents/{id}/verify` 人工核验，参数 revisionId/result/evidenceUrl/note，只有当前公开羊毛版本可核验。
 - `GET /api/public/summary` 内容汇总和发布日历；`GET /api/admin/dashboard` 工作台；`GET /api/admin/logs?page=1&size=20` 审计分页。
 - `PUT /api/admin/account/profile` 参数 displayName/avatarAssetId/lockVersion；avatarAssetId 为可空正整数，头像独立于博客头像，仅管理员可读取，引用中不可删除。`POST /api/admin/account/password` 参数 currentPassword/newPassword/lockVersion，修改后重新登录，其他会话也失效。
 - `GET /api/admin/analytics/overview?start=YYYY-MM-DD&end=YYYY-MM-DD` 最多 366 天，status 为 available/unconfigured/unavailable。Umami 凭据不返回浏览器。
 ## 分类与默认封面
 
-- `GET /api/public/taxonomy` 与 `GET /api/admin/taxonomy` 同时返回 `tags` 和 `categories`。四类内容（文章、作品、教程、羊毛）都可以关联一个分类和多个标签；`GET/POST/PUT/DELETE /api/admin/taxonomy/categories[/{id}]` 提供分类维护，仍被任意版本引用的分类不能删除。分类字段为 `name/slug/sortOrder`。
+- `GET /api/public/taxonomy` 与 `GET /api/admin/taxonomy` 同时返回 `tags` 和 `categories`。公开端只列出已发布版本实际引用的分类和标签，后台保留完整列表。文章可关联一个分类和多个标签。`GET/POST/PUT/DELETE /api/admin/taxonomy/categories[/{id}]` 提供分类维护，仍被任意版本引用的分类不能删除。分类字段为 `name/slug/sortOrder`。
 - 创建或保存任意内容时可传 `categoryId`；公开与管理内容列表支持 `categoryId` 筛选，列表项包含 `categoryId/categoryName`。
 - 站点设置新增可空 `defaultCoverAssetId`。内容卡片会在没有单独封面时使用默认封面；媒体被默认封面引用后对前台可读且不可删除。

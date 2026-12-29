@@ -37,30 +37,37 @@ public class TaxonomyController {
 
   public record TaxonomyView(List<TagView> tags, List<CategoryView> categories) {}
 
-  @GetMapping({"/api/public/taxonomy", "/api/admin/taxonomy"})
-  public TaxonomyView list() {
-    var tags =
-        mapper.tags().stream()
-            .map(
-                row ->
-                    new TagView(
-                        Views.number(row, "id"),
-                        (String) row.get("name"),
-                        (String) row.get("slug"),
-                        Views.number(row, "count")))
-            .toList();
-    var categories =
-        mapper.categories().stream()
-            .map(
-                row ->
-                    new CategoryView(
-                        Views.number(row, "id"),
-                        (String) row.get("name"),
-                        (String) row.get("slug"),
-                        (int) Views.number(row, "sort_order"),
-                        Views.number(row, "count")))
-            .toList();
-    return new TaxonomyView(tags, categories);
+  @GetMapping("/api/public/taxonomy")
+  public TaxonomyView publicList() {
+    return list(true);
+  }
+
+  @GetMapping("/api/admin/taxonomy")
+  public TaxonomyView adminList() {
+    return list(false);
+  }
+
+  private TaxonomyView list(boolean publicOnly) {
+    return new TaxonomyView(
+        mapper.tags(publicOnly).stream().map(TaxonomyController::tagView).toList(),
+        mapper.categories(publicOnly).stream().map(TaxonomyController::categoryView).toList());
+  }
+
+  private static TagView tagView(Map<String, Object> row) {
+    return new TagView(
+        Views.number(row, "id"),
+        (String) row.get("name"),
+        (String) row.get("slug"),
+        Views.number(row, "count"));
+  }
+
+  private static CategoryView categoryView(Map<String, Object> row) {
+    return new CategoryView(
+        Views.number(row, "id"),
+        (String) row.get("name"),
+        (String) row.get("slug"),
+        (int) Views.number(row, "sort_order"),
+        Views.number(row, "count"));
   }
 
   @GetMapping("/api/admin/taxonomy/tags/paged")
@@ -72,13 +79,7 @@ public class TaxonomyController {
     String pattern = likePattern(q);
     var items =
         mapper.tagsPaged(q, pattern, size, (page - 1) * size).stream()
-            .map(
-                row ->
-                    new TagView(
-                        Views.number(row, "id"),
-                        (String) row.get("name"),
-                        (String) row.get("slug"),
-                        Views.number(row, "count")))
+            .map(TaxonomyController::tagView)
             .toList();
     return new PublicViews.Page<>(items, mapper.tagsCount(q, pattern), page, size);
   }
@@ -92,20 +93,14 @@ public class TaxonomyController {
     String pattern = likePattern(q);
     var items =
         mapper.categoriesPaged(q, pattern, size, (page - 1) * size).stream()
-            .map(
-                row ->
-                    new CategoryView(
-                        Views.number(row, "id"),
-                        (String) row.get("name"),
-                        (String) row.get("slug"),
-                        (int) Views.number(row, "sort_order"),
-                        Views.number(row, "count")))
+            .map(TaxonomyController::categoryView)
             .toList();
     return new PublicViews.Page<>(items, mapper.categoriesCount(q, pattern), page, size);
   }
 
   private static void checkPage(int page, int size, String q) {
-    if (page < 1 || size < 1 || size > 100 || q.length() > 100)
+    if (page < 1 || size < 1 || size > 100 || q.length() > 100
+        || ((long) page - 1) * size > ContentService.MAX_OFFSET)
       throw new ApiException(400, "分页或搜索参数无效");
   }
 
@@ -136,7 +131,7 @@ public class TaxonomyController {
   public Map<String, Object> update(@PathVariable long id, @Valid @RequestBody Input input) {
     var v = values(input);
     v.put("id", id);
-    if (mapper.updateTag(v) != 1) throw new ApiException(404, "Tag not found");
+    if (mapper.updateTag(v) != 1) throw new ApiException(404, "标签不存在");
     audit.record("taxonomy.update", "tags", id);
     return v;
   }
@@ -144,13 +139,13 @@ public class TaxonomyController {
   @DeleteMapping("/api/admin/taxonomy/tags/{id}")
   @Transactional
   public void delete(@PathVariable long id) {
-    if (mapper.deleteTag(id) != 1) throw new ApiException(404, "Tag not found");
+    if (mapper.deleteTag(id) != 1) throw new ApiException(404, "标签不存在");
     audit.record("taxonomy.delete", "tags", id);
   }
 
   @GetMapping("/api/admin/taxonomy/categories")
   public Map<String, Object> categories() {
-    return Map.of("categories", mapper.categories());
+    return Map.of("categories", mapper.categories(false));
   }
 
   @PostMapping("/api/admin/taxonomy/categories")

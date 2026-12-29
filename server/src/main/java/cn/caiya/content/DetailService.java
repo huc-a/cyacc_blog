@@ -17,12 +17,10 @@ public class DetailService {
   public void validate(ContentInput input) {
     if (input.categoryId() != null && !mapper.categoryExists(input.categoryId()))
       throw new ApiException(400, "内容分类不存在");
-    if (input.bodyMarkdown().length() > 2_000_000) throw new ApiException(400, "正文总长度超过限制");
+    if (input.bodyMarkdown().length() > ContentInput.MAX_BODY) throw new ApiException(400, "正文总长度超过限制");
   }
 
   public void save(long rid, ContentInput input) {
-    validate(input);
-    mapper.metadata(rid, input);
     mapper.save(rid, input);
     mapper.clearTags(rid);
     for (long tag : new LinkedHashSet<>(input.tagIds())) mapper.tag(rid, tag);
@@ -56,13 +54,12 @@ public class DetailService {
     result.put("tags", tags);
     result.put("tagIds", tags.stream().map(t -> t.get("id")).toList());
     result.put("galleryAssetIds", mapper.gallery(rid));
-    result.put("categoryId", mapper.categoryId(rid));
     return result;
   }
 
   public void validatePublish(long rid, String title) {
-    var result = read(rid);
-    if (title.isBlank() || result.get("bodyMarkdown").toString().isBlank())
+    var result = mapper.read(rid);
+    if (result == null || title.isBlank() || Objects.toString(result.get("body_markdown"), "").isBlank())
       throw new ApiException(400, "发布前请填写标题和正文");
   }
 }

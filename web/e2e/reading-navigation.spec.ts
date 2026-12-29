@@ -2,19 +2,17 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 import { login, mutate } from './helpers'
 
 test('home sidebar and compact profile leave room for the feed at desktop and mobile sizes', async ({ page }) => {
-  for (const width of [1440, 1104, 951, 851, 850, 390]) {
+  for (const width of [1440, 1104, 951, 851, 850, 390, 320]) {
     await page.setViewportSize({ width, height: 828 })
     await page.goto('/')
-    if (width > 850) await expect(page.locator('.left-sidebar')).toHaveCSS('width', `${width > 1150 ? 245 : 235}px`)
-    const sidebar = await page.locator('.left-sidebar').boundingBox()
+    const sidebar = await page.locator('.sidebar-stack').boundingBox()
     const feed = await page.locator('.feed-column').boundingBox()
     if (width > 850) {
-      expect(sidebar!.width).toBe(width > 1150 ? 245 : 235)
       expect((await page.locator('.profile').boundingBox())!.height).toBeLessThan(430)
       expect(feed!.width).toBeGreaterThan(450)
-      expect(sidebar!.x + sidebar!.width).toBeLessThan(feed!.x)
+      expect(feed!.x + feed!.width).toBeLessThan(sidebar!.x)
     } else {
-      expect(sidebar!.y + sidebar!.height).toBeLessThan(feed!.y)
+      expect(feed!.y + feed!.height).toBeLessThan(sidebar!.y)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
     if ([1440, 951, 390].includes(width)) {

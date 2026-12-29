@@ -7,11 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import cn.caiya.common.*;
 import cn.caiya.content.*;
-import cn.caiya.content.ContentQuery;
 import cn.caiya.media.*;
 import cn.caiya.site.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 import javax.imageio.ImageIO;
@@ -74,37 +74,7 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
     return ((Number) row.get(key)).longValue();
   }
 
-  Object details(Map<String, Object> values) {
-    return values;
-  }
-
-  Object completeDetails() {
-    return details(
-        Map.of(
-            "sourceUrl",
-            "https://example.com/source",
-            "demoUrl",
-            "https://example.com/demo",
-            "benefitText",
-            "免费资源",
-            "requirementsMarkdown",
-            "仅供个人学习",
-            "techStack",
-            List.of("Java", "Vue"),
-            "chapters",
-            List.of(
-                Map.of(
-                    "chapterKey",
-                    UUID.randomUUID(),
-                    "slug",
-                    "start",
-                    "title",
-                    "第一章",
-                    "bodyMarkdown",
-                    "章节正文"))));
-  }
-
-  ContentInput input(String type, String slug, String title, long version, Object ignored) {
+  ContentInput input(String type, String slug, String title, long version) {
     return new ContentInput(
         type,
         slug,
@@ -200,7 +170,7 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
     var sequence = new ArrayList<Map<String, Object>>();
     for (int i = 0; i < 7; i++) {
       String type = "article";
-      var item = contents.create(input(type, slug(), "公开标题 " + i, 0, completeDetails()));
+      var item = contents.create(input(type, slug(), "公开标题 " + i, 0));
       if (i != 1) item = contents.publish(n(item, "id"), n(item, "lockVersion"));
       jdbc.update(
           "UPDATE content SET last_published_at='2099-01-01T00:00:00Z' WHERE id=?", n(item, "id"));
@@ -219,8 +189,7 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
                 "article",
                 previous.get("slug").toString(),
                 "尚未发布的标题",
-                n(previous, "lockVersion"),
-                completeDetails()));
+                n(previous, "lockVersion")));
     String path = "/api/public/contents/" + current.get("slug");
     mvc.perform(get(path))
         .andExpect(status().isOk())
@@ -422,12 +391,12 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
   void publishedSnapshotIsPreserved() {
     String type = "article";
     String slug = slug();
-    var a = contents.create(input(type, slug, "旧标题", 0, completeDetails()));
+    var a = contents.create(input(type, slug, "旧标题", 0));
     long id = n(a, "id");
     var p = contents.publish(id, 0);
     var old = contents.publicDetail(slug);
     var changed =
-        contents.save(id, input(type, slug, "新标题", n(p, "lockVersion"), completeDetails()));
+        contents.save(id, input(type, slug, "新标题", n(p, "lockVersion")));
     assertThat(contents.publicDetail(slug)).isEqualTo(old);
     contents.publish(id, n(changed, "lockVersion"));
     assertThat(contents.publicDetail(slug).title()).isEqualTo("新标题");
@@ -442,7 +411,7 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
     var tag = new HashMap<String, Object>(Map.of("name", tagName, "slug", slug()));
     taxonomy.createTag(tag);
     String slug = slug();
-    var a = contents.create(input("article", slug, "旧标题", 0, null));
+    var a = contents.create(input("article", slug, "旧标题", 0));
     long id = n(a, "id");
     var p = contents.publish(id, 0);
     var next =
@@ -552,8 +521,8 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
 
   @Test
   void blankSlugGetsNextNumericSlug() {
-    var first = contents.create(input("article", null, "自动地址一", 0, null));
-    var second = contents.create(input("article", null, "自动地址二", 0, null));
+    var first = contents.create(input("article", null, "自动地址一", 0));
+    var second = contents.create(input("article", null, "自动地址二", 0));
     String firstSlug = (String) first.get("slug"), secondSlug = (String) second.get("slug");
     assertThat(firstSlug).matches("[0-9]+");
     assertThat(secondSlug).matches("[0-9]+");
@@ -633,6 +602,7 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
     assertThat((String) stored.get("bodyMarkdown")).contains("这是导入的正文第一段");
   }
 
+  @Test
   void identicalUploadIsDeduplicatedByContentHash() throws Exception {
     byte[] bytes = png();
     var first = media.upload(new MockMultipartFile("file", "dup.png", "image/png", bytes));
@@ -641,14 +611,143 @@ class ContentAndMediaIntegrationTest extends DatabaseTestSupport {
   }
 
   @Test
+  void workingMetadataAndTaxonomyOnlyBecomePublicOnPublish() throws Exception {
+    String slug = slug();
+    var tag = new HashMap<String, Object>(Map.of("name", slug, "slug", slug));
+    var category =
+        new HashMap<String, Object>(Map.of("name", slug, "slug", slug, "sortOrder", 20));
+    taxonomy.createTag(tag);
+    taxonomy.createCategory(category);
+    long categoryId = n(category, "id"), tagId = n(tag, "id"), cover = upload();
+    long id = n(contents.create(input("article", slug, "主题", 0)), "id");
+
+    mvc.perform(
+            put("/api/admin/contents/" + id)
+                .with(csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(input("article", null, "变更", 0))))
+        .andExpect(status().isBadRequest());
+    var saved =
+        contents.save(
+            id,
+            new ContentInput(
+                "article", slug, "主题", "摘要", "正文", 0L, "内部说明", List.of(tagId),
+                categoryId, cover, List.of()));
+    assertThat(saved)
+        .containsEntry("categoryId", categoryId)
+        .containsEntry("categoryName", slug)
+        .containsEntry("coverAssetId", cover)
+        .containsEntry("changeNote", "内部说明");
+    String tags = "$.tags[?(@.id == " + tagId + ")]";
+    String categories = "$.categories[?(@.id == " + categoryId + ")]";
+    mvc.perform(get("/api/admin/taxonomy"))
+        .andExpect(jsonPath(tags + ".name").value(slug))
+        .andExpect(jsonPath(categories + ".name").value(slug));
+    mvc.perform(get("/api/public/taxonomy"))
+        .andExpect(jsonPath(tags).isEmpty())
+        .andExpect(jsonPath(categories).isEmpty());
+    mvc.perform(get("/api/public/media/" + cover))
+        .andExpect(status().isNotFound())
+        .andExpect(header().string("Cache-Control", "no-store"));
+    mvc.perform(get("/api/public/contents/" + slug))
+        .andExpect(status().isNotFound())
+        .andExpect(header().string("Cache-Control", "no-store"));
+    int before = publicTagCount();
+
+    var published = contents.publish(id, n(saved, "lockVersion"));
+    assertThat(publicTagCount()).isEqualTo(before + 1);
+    mvc.perform(get("/api/public/media/" + cover))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("immutable")));
+    mvc.perform(get("/api/public/taxonomy"))
+        .andExpect(header().string("Cache-Control", "public, max-age=60, stale-while-revalidate=300"))
+        .andExpect(jsonPath(tags + ".count").value(1))
+        .andExpect(jsonPath(categories + ".count").value(1));
+    var removed = contents.save(id, input("article", slug, "新版", n(published, "lockVersion")));
+    assertThat(removed.get("categoryId")).isNull();
+    assertThat(removed.get("coverAssetId")).isNull();
+    mvc.perform(get("/api/public/contents/" + slug))
+        .andExpect(jsonPath("$.categoryId").value(categoryId))
+        .andExpect(jsonPath("$.coverAssetId").value(cover))
+        .andExpect(jsonPath("$.changeNote").doesNotExist());
+    assertThat(publicTagCount()).isEqualTo(before + 1);
+    contents.publish(id, n(removed, "lockVersion"));
+    assertThat(publicTagCount()).isEqualTo(before);
+    mvc.perform(get("/api/public/taxonomy"))
+        .andExpect(jsonPath(tags).isEmpty())
+        .andExpect(jsonPath(categories).isEmpty());
+  }
+
+  private int publicTagCount() throws Exception {
+    var response = mvc.perform(get("/api/public/summary")).andExpect(status().isOk()).andReturn();
+    return json.readTree(response.getResponse().getContentAsByteArray()).at("/counts/tags").asInt();
+  }
+
+  @Test
+  void homeCountsFullPartialAndOutOfRangePagesWithoutDrafts() throws Exception {
+    String keyword = slug();
+    for (int i = 0; i < 4; i++) {
+      var item = contents.create(input("article", slug(), keyword + i, 0));
+      if (i < 3) contents.publish(n(item, "id"), 0);
+    }
+    for (int page = 1; page <= 3; page++) {
+      var query = new ContentQuery(false, "", "all", " " + keyword + " ", null, null, null, true, page, 2);
+      assertThat(contents.list(query)).containsEntry("total", 4L);
+      var result = contents.publicList(query);
+      assertThat(result.total()).isEqualTo(3);
+      assertThat(result.items()).hasSize(3 - page);
+      assertThat(result.items()).allMatch(item -> item.contentType().equals("article"));
+    }
+    mvc.perform(get("/api/public/contents").param("home", "true").param("q", keyword))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(3));
+    mvc.perform(get("/api/admin/taxonomy/tags/paged").param("page", "2147483647"))
+        .andExpect(status().isBadRequest());
+  }
+
+  private MockMultipartFile markdown(String name, String body) {
+    return new MockMultipartFile("files", name, "text/markdown", body.getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Test
+  void importRollsBackOnlyTheFailedFilesAndPreservesUtf8AndMetadata() throws Exception {
+    String unused = slug(), tag = slug();
+    String missingMedia = "---\ntags: [" + unused + "]\n---\n![图](/api/public/media/9223372036854775807)";
+    String valid = "\uFEFF---\r\ntitle: 测试\r\ndescription: 简介\r\ntags:\r\n  - "
+        + tag + "\r\n  - " + tag.toUpperCase(Locale.ROOT) + "\r\n---\r\n正文";
+    var response =
+        mvc.perform(
+                multipart("/api/admin/contents/import")
+                    .file(markdown("broken.md", missingMedia))
+                    .file(markdown("long.md", "a".repeat(ContentInput.MAX_BODY + 1)))
+                    .file(new MockMultipartFile("files", "encoding.md", "text/markdown", new byte[] {(byte) 0xff}))
+                    .file(markdown("ok.markdown", valid))
+                    .with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.created").value(1))
+            .andExpect(jsonPath("$.failed.length()").value(3))
+            .andExpect(jsonPath("$.failed[0].file").value("broken.md"))
+            .andExpect(jsonPath("$.failed[1].file").value("long.md"))
+            .andExpect(jsonPath("$.failed[2].file").value("encoding.md"))
+            .andReturn();
+    assertThat(taxonomy.findTagByName(unused)).isNull();
+    var id = json.readTree(response.getResponse().getContentAsByteArray()).at("/items/0/id").asLong();
+    assertThat(contents.detail(id, false))
+        .containsEntry("title", "测试")
+        .containsEntry("summary", "简介")
+        .containsEntry("bodyMarkdown", "正文")
+        .containsEntry("tagIds", List.of(n(taxonomy.findTagByName(tag), "id")));
+  }
+
+  @Test
   void nonArticleTypesAreRejected() {
-    assertThatThrownBy(() -> contents.create(input("website", slug(), "网站", 0, null)))
+    assertThatThrownBy(() -> contents.create(input("website", slug(), "网站", 0)))
         .isInstanceOf(ApiException.class);
-    assertThatThrownBy(() -> contents.create(input("work", slug(), "作品", 0, null)))
+    assertThatThrownBy(() -> contents.create(input("work", slug(), "作品", 0)))
         .isInstanceOf(ApiException.class);
-    assertThatThrownBy(() -> contents.create(input("tutorial", slug(), "教程", 0, null)))
+    assertThatThrownBy(() -> contents.create(input("tutorial", slug(), "教程", 0)))
         .isInstanceOf(ApiException.class);
-    assertThatThrownBy(() -> contents.create(input("deal", slug(), "活动", 0, null)))
+    assertThatThrownBy(() -> contents.create(input("deal", slug(), "活动", 0)))
         .isInstanceOf(ApiException.class);
   }
 }

@@ -11,11 +11,8 @@ public interface ContentMapper {
   @Select("SELECT * FROM content WHERE id=#{id} FOR UPDATE")
   Map<String, Object> lock(long id);
 
-  @Select("SELECT * FROM content_revision WHERE id=#{id}")
+  @Select("SELECT r.*, cat.name AS category_name FROM content_revision r LEFT JOIN category cat ON cat.id=r.category_id WHERE r.id=#{id}")
   Map<String, Object> revision(long id);
-
-  @Select("SELECT name FROM category WHERE id=#{id}")
-  String categoryName(Long id);
 
   @Insert("INSERT INTO content(content_type,slug) VALUES(#{type},#{slug})")
   @Options(useGeneratedKeys = true, keyProperty = "id")
@@ -29,8 +26,8 @@ public interface ContentMapper {
 
   @Insert(
       "INSERT INTO"
-          + " content_revision(content_id,content_type,revision_no,title,summary,change_note,category_id)"
-          + " VALUES(#{contentId},#{type},#{revisionNo},#{title},#{summary},#{changeNote},#{categoryId})")
+          + " content_revision(content_id,content_type,revision_no,title,summary,change_note,category_id,cover_asset_id)"
+          + " VALUES(#{contentId},#{type},#{revisionNo},#{title},#{summary},#{changeNote},#{categoryId},#{coverAssetId})")
   @Options(useGeneratedKeys = true, keyProperty = "id")
   void insertRevision(Map<String, Object> values);
 
@@ -39,17 +36,13 @@ public interface ContentMapper {
 
   @Update(
       "UPDATE content_revision SET"
-          + " title=#{title},summary=#{summary},change_note=#{changeNote},lock_version=lock_version+1,updated_at=now()"
+          + " title=#{title},summary=#{summary},change_note=#{changeNote},"
+          + " category_id=#{categoryId},cover_asset_id=#{coverAssetId},lock_version=lock_version+1,updated_at=now()"
           + " WHERE id=#{id} AND revision_state='editing'")
   int updateRevision(Map<String, Object> values);
 
   @Select("SELECT body_markdown FROM article_detail WHERE revision_id=#{id}")
   String body(long id);
-
-  @Insert(
-      "INSERT INTO article_detail(revision_id,body_markdown) VALUES(#{id},#{body}) ON"
-          + " CONFLICT(revision_id) DO UPDATE SET body_markdown=EXCLUDED.body_markdown")
-  void bodySave(@Param("id") long id, @Param("body") String body);
 
   @Select("SELECT coalesce(max(revision_no),0)+1 FROM content_revision WHERE content_id=#{id}")
   int nextRevision(long id);

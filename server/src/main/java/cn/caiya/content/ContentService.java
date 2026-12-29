@@ -15,19 +15,16 @@ public class ContentService {
   private final ContentMapper mapper;
   private final AuditService audit;
   private final DetailService details;
-  private final cn.caiya.site.SiteService site;
   private final TaxonomyMapper taxonomyMapper;
 
   public ContentService(
       ContentMapper mapper,
       AuditService audit,
       DetailService details,
-      cn.caiya.site.SiteService site,
       TaxonomyMapper taxonomyMapper) {
     this.mapper = mapper;
     this.audit = audit;
     this.details = details;
-    this.site = site;
     this.taxonomyMapper = taxonomyMapper;
   }
 
@@ -40,14 +37,22 @@ public class ContentService {
     var query = mapperQuery(input);
     var rows = mapper.list(query).stream().map(Views::camel).toList();
     return Map.of(
-        "items", rows, "total", mapper.count(query), "page", input.page(), "size", input.size());
+        "items", rows, "total", total(query, rows.size()), "page", input.page(), "size", input.size());
   }
 
   /** Public list: whitelisted DTO items only (see PublicViews). */
   public PublicViews.Page<PublicViews.ContentItem> publicList(ContentQuery input) {
     var query = mapperQuery(input);
+    query.put("publicOnly", true);
     var rows = mapper.list(query).stream().map(Views::camel).map(this::publicItem).toList();
-    return new PublicViews.Page<>(rows, mapper.count(query), input.page(), input.size());
+    return new PublicViews.Page<>(rows, total(query, rows.size()), input.page(), input.size());
+  }
+
+  private long total(Map<String, Object> query, int returned) {
+    long offset = (long) query.get("offset");
+    // A non-full page proves the total unless the offset went past the end.
+    if (returned < (int) query.get("size") && (returned > 0 || offset == 0)) return offset + returned;
+    return mapper.count(query);
   }
 
   private Map<String, Object> mapperQuery(ContentQuery input) {
@@ -71,13 +76,7 @@ public class ContentService {
     query.put("tagId", input.tagId());
     query.put("date", input.date());
     query.put("categoryId", input.categoryId());
-    query.put("home", input.home());
-    if (input.home()) {
-      // Read the configured home modules once and pass them as a plain
-      // IN list, instead of parsing the site-setting JSONB per row.
-      var settings = (cn.caiya.site.SiteSettings) site.read().get("settings");
-      query.put("homeTypes", settings.homeModules());
-    }
+    // V12 restricts both content and homeModules to articles. Keep accepting the home flag.
     return query;
   }
 
@@ -169,15 +168,12 @@ public class ContentService {
     out.put("revisionId", rid);
     out.put("revisionNo", r.get("revision_no"));
     out.put("revisionState", r.get("revision_state"));
+    if (!publicOnly) out.put("changeNote", r.get("change_note"));
     out.put("title", r.get("title"));
     out.put("summary", r.get("summary"));
     out.put("coverAssetId", r.get("cover_asset_id"));
     out.put("categoryId", r.get("category_id"));
-    out.put(
-        "categoryName",
-        r.get("category_id") == null
-            ? null
-            : mapper.categoryName(((Number) r.get("category_id")).longValue()));
+    out.put("categoryName", r.get("category_name"));
     out.putAll(details.read(rid));
     if (publicOnly) removePrivateFields(out);
     return out;
@@ -186,7 +182,6 @@ public class ContentService {
   @Transactional
   public Map<String, Object> create(ContentInput input) {
     type(input.type());
-    details.validate(input);
     boolean autoSlug = input.slug() == null || input.slug().isBlank();
     var c = new HashMap<String, Object>();
     c.put("type", input.type());
@@ -209,75 +204,24 @@ public class ContentService {
     return Long.toString(candidate);
   }
 
-  /**
-   * Imports one Markdown file as a draft article. Supports a small YAML front-matter subset (title,
-   * tags); the title falls back to the first level-1 heading, then to the file name. Unknown tag
-   * names are created.
-   */
+  /** Each file and any tags it introduces succeed or roll back together. */
   @Transactional
   public Map<String, Object> importMarkdown(
       String filename, byte[] bytes, Long categoryId, List<Long> extraTagIds) {
-    if (bytes.length > 1024 * 1024) throw new ApiException(400, "文件超过 1 MB");
-    String text =
-        new String(bytes, java.nio.charset.StandardCharsets.UTF_8).replaceFirst("^\uFEFF", "");
-    String title = null;
-    List<String> tagNames = List.of();
-    String body = text;
-    if (text.startsWith("---")) {
-      int end = text.indexOf("\n---", 3);
-      if (end > 0) {
-        String front = text.substring(3, end);
-        body = text.substring(end + 4).stripLeading();
-        var parsedTags = new ArrayList<String>();
-        for (String line : front.split("\n")) {
-          String trimmed = line.trim();
-          if (trimmed.startsWith("title:")) title = unquote(trimmed.substring(6).trim());
-          if (trimmed.startsWith("tags:")) {
-            String raw = trimmed.substring(5).trim().replaceAll("^\\[|\\]$", "");
-            for (String name : raw.split(",")) {
-              String n = unquote(name.trim());
-              if (!n.isEmpty() && n.length() <= 60) parsedTags.add(n);
-            }
-          }
-        }
-        tagNames = parsedTags;
-      }
-    }
-    if (title == null || title.isBlank()) {
-      for (String line : body.split("\n")) {
-        if (line.startsWith("# ")) {
-          title = line.substring(2).trim();
-          break;
-        }
-      }
-    }
-    if (title == null || title.isBlank()) {
-      title = filename.replaceFirst("(?i)\\.(md|markdown)$", "").trim();
-    }
-    if (title.isBlank() || title.length() > 200) throw new ApiException(400, "无法确定文章标题或标题过长");
-    String summary = "";
-    for (String line : body.split("\n")) {
-      String trimmed = line.trim();
-      if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
-        summary = trimmed.length() > 200 ? trimmed.substring(0, 200) : trimmed;
-        break;
-      }
-    }
-    var tagIds = new ArrayList<Long>(extraTagIds);
-    for (String name : tagNames) {
-      long id = ensureTag(name);
-      if (!tagIds.contains(id)) tagIds.add(id);
-    }
+    var draft = MarkdownImport.parse(filename, bytes);
+    var tagIds = new LinkedHashSet<>(extraTagIds);
+    for (String name : draft.tags()) tagIds.add(ensureTag(name));
+    if (tagIds.size() > 30) throw new ApiException(400, "每篇文章最多 30 个标签");
     var input =
         new ContentInput(
             "article",
             null,
-            title,
-            summary,
-            body,
+            draft.title(),
+            draft.summary(),
+            draft.body(),
             0L,
             "Markdown 导入",
-            tagIds,
+            List.copyOf(tagIds),
             categoryId,
             null,
             List.of());
@@ -286,16 +230,7 @@ public class ContentService {
     return created;
   }
 
-  private static String unquote(String value) {
-    if (value.length() >= 2
-        && ((value.startsWith("\"") && value.endsWith("\""))
-            || (value.startsWith("'") && value.endsWith("'")))) {
-      return value.substring(1, value.length() - 1);
-    }
-    return value;
-  }
-
-  /** Finds a tag by exact name or creates it with an automatic numeric slug. */
+  /** Match the lower(name) unique index so spelling variants reuse the same tag. */
   private long ensureTag(String name) {
     var existing = taxonomyMapper.findTagByName(name);
     if (existing != null) return Views.number(existing, "id");
@@ -325,11 +260,13 @@ public class ContentService {
   }
 
   private Map<String, Object> revisionValues(ContentInput input) {
+    details.validate(input);
     var r = new HashMap<String, Object>();
     r.put("title", input.title().trim());
     r.put("summary", input.summary());
     r.put("changeNote", input.changeNote());
     r.put("categoryId", input.categoryId());
+    r.put("coverAssetId", input.coverAssetId());
     return r;
   }
 
@@ -344,7 +281,7 @@ public class ContentService {
   @Transactional
   public Map<String, Object> save(long id, ContentInput input) {
     var c = locked(id, input.lockVersion(), false);
-    if (!input.type().equals(c.get("content_type")) || !input.slug().equals(c.get("slug")))
+    if (!input.type().equals(c.get("content_type")) || !Objects.equals(input.slug(), c.get("slug")))
       throw new ApiException(400, "内容类型和地址创建后不能修改");
     if (c.get("working_revision_id") == null) {
       long rid = makeRevision(id, input, mapper.nextRevision(id));

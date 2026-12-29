@@ -81,13 +81,17 @@ public class ContentController {
                 .map(Long::valueOf)
                 .toList();
     if (files.isEmpty() || files.size() > 20) throw new ApiException(400, "一次导入 1–20 个文件");
+    if (extraTagIds.size() > 30 || extraTagIds.stream().anyMatch(id -> id <= 0))
+      throw new ApiException(400, "标签编号无效或超过 30 个");
     var items = new ArrayList<Map<String, Object>>();
     var failed = new ArrayList<Map<String, Object>>();
     for (var file : files) {
       String name = file.getOriginalFilename() == null ? "未命名" : file.getOriginalFilename();
+      name = name.replace('\\', '/');
+      name = name.substring(name.lastIndexOf('/') + 1);
       try {
-        if (!name.toLowerCase().matches(".*\\.(md|markdown)$"))
-          throw new ApiException(400, "只支持 .md 文件");
+        if (!name.toLowerCase(Locale.ROOT).matches(".*\\.(md|markdown)$"))
+          throw new ApiException(400, "只支持 .md 或 .markdown 文件");
         var created = service.importMarkdown(name, file.getBytes(), categoryId, extraTagIds);
         items.add(
             Map.of(
@@ -96,6 +100,8 @@ public class ContentController {
                 "slug", created.get("slug")));
       } catch (ApiException e) {
         failed.add(Map.of("file", name, "reason", e.getMessage()));
+      } catch (org.springframework.dao.DataIntegrityViolationException e) {
+        failed.add(Map.of("file", name, "reason", "引用的标签、分类或媒体不存在，或数据冲突"));
       } catch (java.io.IOException e) {
         failed.add(Map.of("file", name, "reason", "文件读取失败"));
       }

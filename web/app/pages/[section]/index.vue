@@ -1,29 +1,78 @@
 <script setup lang="ts">
-import type { Content, Page, Category } from '~/types'
-import { sections } from '~/utils/site'
 const route = useRoute()
-const section = computed(() => sections.find(s => s.path === route.params.section))
-if (!section.value) throw createError({ statusCode: 404, message: '页面不存在' })
-if (section.value.type !== 'article') {
-  await navigateTo({ path: '/articles', query: { type: section.value.type, ...(route.query.q ? { q: String(route.query.q) } : {}) } }, { replace: true })
-}
-const q = ref(String(route.query.q || '')), searchOpen = ref(!!route.query.q)
-watch(() => route.query.q, value => { q.value = String(value || '') })
-watch(() => route.params.section, () => { searchOpen.value = !!route.query.q })
-const query = computed(() => ({ type: route.query.type || section.value!.type, q: route.query.q || '', page: Number(route.query.page || 1), size: 9, ...(route.query.categoryId ? { categoryId: route.query.categoryId } : {}) }))
-const { data, error, refresh } = await useFetch<Page<Content>>('/api/public/contents', { query, key: `section-${route.params.section}` })
-const { data: taxonomy } = await useFetch<{ tags: Taxon[]; categories: Category[] }>('/api/public/taxonomy')
-const categories = computed(() => taxonomy.value?.categories || [])
-function filter(key: string, value?: string | number) { const query: Record<string, string | number | null | undefined | (string | null)[]> = { ...route.query, [key]: value || undefined, ...(key === 'page' ? {} : { page: undefined }) }; navigateTo({ path: route.path, query }) }
-const currentType = computed(() => String(route.query.type || section.value!.type))
-function selectType(type: string) {
-  // Switching content type always clears the category filter: categories
-  // belong to articles only, and are never matched to sections by name.
-  navigateTo({ path: '/articles', query: { ...(route.query.q ? { q: String(route.query.q) } : {}), ...(type === 'article' ? {} : { type }) } })
-}
-function selectCategory(category: Category) {
-  filter('categoryId', category.id)
-}
-useSeoMeta({ title: () => section.value?.label, description: () => section.value?.description })
+const ready = ref(false)
+onMounted(() => {
+  ready.value = true
+})
+if (route.params.section !== 'articles') throw createError({ statusCode: 404, message: '页面不存在' })
+const { query, results, filter } = useArticles('articles', 9)
+const [{ data, error, status, refresh }, { data: taxonomy }] = await Promise.all([results, useCategories()])
+const categories = computed(() => taxonomy.value?.categories.filter((c) => c.count) || [])
+const tags = computed(() => taxonomy.value?.tags.filter((t) => t.count) || [])
+const q = ref(query.value.q || '')
+const searchOpen = ref(!!q.value)
+watch(
+  () => query.value.q,
+  (value) => {
+    q.value = value || ''
+  }
+)
+useSeoMeta({ title: '全部文章' })
 </script>
-<template><div v-if="section" class="wrap collection"><header class="collection-hero"><span class="eyebrow">{{ section.eyebrow }}</span><h1>{{ section.headline }}</h1><p>{{ section.description }}</p></header><div class="collection-toolbar glass"><div class="filter-pills"><button v-for="s in sections" :key="s.type" :class="{ selected: currentType === s.type }" @click="selectType(s.type)">{{ s.label }}</button><template v-if="currentType === 'article'"><button v-for="category in categories" :key="category.id" class="category-pill" :class="{ selected: String(route.query.categoryId) === String(category.id) }" @click="selectCategory(category)">{{ category.name }}</button></template></div><InlineSearch v-model="q" v-model:open="searchOpen" class="collection-search" :field-label="`搜索${section.label}`" :search-label="`${section.label}内搜索`" allow-empty :collapse-on-submit="false" @search="filter('q', $event)" /></div><div v-if="route.query.q" class="collection-search-state">关键词：{{ route.query.q }}<button class="quiet" @click="filter('q')">清除搜索</button></div><div v-if="error" class="glass empty-state" role="alert"><p>内容加载失败，请稍后重试。</p><button @click="refresh()">重新加载</button></div><div v-else class="collection-grid"><ContentCard v-for="item in data?.items" :key="item.id" :item="item" compact /></div><div v-if="!error && !data?.items.length" class="glass empty-state"><span class="empty-symbol">{{ section.icon }}</span><h2>这里还没有公开的{{ route.query.type ? sections.find(item => item.type === route.query.type)?.label : section.label }}。</h2><p>留一处空白，等待新的发现。</p><NuxtLink to="/">返回首页 →</NuxtLink></div><Pagination :page="query.page" :total="data?.total || 0" :size="9" @change="filter('page', $event)" /></div></template>
+<template>
+  <div class="wrap collection">
+    <header class="collection-hero">
+      <span class="eyebrow">JOURNAL</span>
+      <h1>全部文章</h1>
+    </header>
+    <div class="collection-toolbar">
+      <div class="filter-pills">
+        <button :disabled="!ready" :aria-pressed="!query.categoryId" @click="filter('categoryId')">全部分类</button>
+        <button
+          :disabled="!ready"
+          v-for="category in categories"
+          :key="category.id"
+          :aria-pressed="query.categoryId === category.id"
+          @click="filter('categoryId', category.id)"
+        >
+          {{ category.name }}
+        </button>
+      </div>
+      <select
+        v-if="tags.length"
+        :disabled="!ready"
+        aria-label="按标签筛选"
+        :value="query.tagId || ''"
+        @change="filter('tagId', ($event.target as HTMLSelectElement).value)"
+      >
+        <option value="">全部标签</option>
+        <option v-for="tag in tags" :key="tag.id" :value="tag.id">{{ tag.name }}</option>
+      </select>
+      <InlineSearch
+        v-model="q"
+        v-model:open="searchOpen"
+        class="collection-search"
+        field-label="搜索文章"
+        search-label="文章内搜索"
+        allow-empty
+        :collapse-on-submit="false"
+        @search="filter('q', $event)"
+      />
+    </div>
+    <div v-if="query.q" class="collection-search-state">
+      关键词「{{ query.q }}」
+      <button class="quiet" @click="filter('q')">清除搜索</button>
+    </div>
+    <ArticleResults
+      grid
+      :data="data"
+      :pending="status === 'pending'"
+      :failed="!!error"
+      @retry="refresh()"
+      @page="filter('page', $event)"
+    >
+      <h2>没有符合条件的文章</h2>
+      <NuxtLink to="/articles">清除筛选</NuxtLink>
+    </ArticleResults>
+  </div>
+</template>

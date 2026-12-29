@@ -22,3 +22,8 @@ describe('shared safe Markdown renderer', () => {
     expect(renderMarkdown(text).html).toContain('rel="noopener noreferrer"')
   })
 })
+it('keeps duplicate headings distinct from manually numbered headings and the page landmark', () => {
+  const { headings, html } = renderMarkdown('# Main\n## 目录\n## 目录-2\n## 目录\n## 目录-2\n![配图](/api/public/media/4)')
+  expect(headings.map(h => h.id)).toEqual(['main-2', '目录', '目录-2', '目录-3', '目录-2-2'])
+  expect(html).toContain('loading="lazy"')
+})

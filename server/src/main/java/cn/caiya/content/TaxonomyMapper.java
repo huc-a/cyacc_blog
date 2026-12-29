@@ -5,18 +5,25 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface TaxonomyMapper {
-  @Select(
-      "SELECT t.*, (SELECT count(*) FROM revision_tag rt JOIN content c ON"
-          + " c.published_revision_id=rt.revision_id WHERE rt.tag_id=t.id AND"
-          + " c.publish_status='published' AND c.deleted_at IS NULL) AS count FROM tag t ORDER BY"
-          + " name,id")
-  List<Map<String, Object>> tags();
+  @Select("""
+      SELECT t.id, t.name, t.slug, coalesce(stats.uses, 0) AS count
+      FROM tag t
+      LEFT JOIN (
+        SELECT rt.tag_id, count(*) AS uses
+        FROM revision_tag rt JOIN content c ON c.published_revision_id = rt.revision_id
+        WHERE c.publish_status = 'published' AND c.deleted_at IS NULL
+        GROUP BY rt.tag_id
+      ) stats ON stats.tag_id = t.id
+      WHERE NOT #{publicOnly} OR stats.uses IS NOT NULL
+      ORDER BY t.name, t.id
+      """)
+  List<Map<String, Object>> tags(@Param("publicOnly") boolean publicOnly);
 
   @Insert("INSERT INTO tag(name,slug) VALUES(#{name},#{slug})")
   @Options(useGeneratedKeys = true, keyProperty = "id")
   void createTag(Map<String, Object> v);
 
-  @Select("SELECT * FROM tag WHERE name=#{name} ORDER BY id LIMIT 1")
+  @Select("SELECT id FROM tag WHERE lower(name) = lower(#{name})")
   Map<String, Object> findTagByName(String name);
 
   @Select("SELECT count(*) FROM tag WHERE slug=#{slug} AND id<>#{excludeId}")
@@ -48,12 +55,19 @@ public interface TaxonomyMapper {
   @Delete("DELETE FROM tag WHERE id=#{id}")
   int deleteTag(long id);
 
-  @Select(
-      "SELECT c.*, (SELECT count(*) FROM content_revision r JOIN content x ON"
-          + " x.published_revision_id=r.id WHERE r.category_id=c.id AND"
-          + " x.publish_status='published' AND x.deleted_at IS NULL) AS count FROM category c ORDER"
-          + " BY sort_order,name,id")
-  List<Map<String, Object>> categories();
+  @Select("""
+      SELECT cat.*, coalesce(stats.uses, 0) AS count
+      FROM category cat
+      LEFT JOIN (
+        SELECT r.category_id, count(*) AS uses
+        FROM content_revision r JOIN content c ON c.published_revision_id = r.id
+        WHERE c.publish_status = 'published' AND c.deleted_at IS NULL AND r.category_id IS NOT NULL
+        GROUP BY r.category_id
+      ) stats ON stats.category_id = cat.id
+      WHERE NOT #{publicOnly} OR stats.uses IS NOT NULL
+      ORDER BY cat.sort_order, cat.name, cat.id
+      """)
+  List<Map<String, Object>> categories(@Param("publicOnly") boolean publicOnly);
 
   @Select("SELECT id FROM category WHERE id=#{id}")
   Long category(long id);

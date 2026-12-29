@@ -23,7 +23,9 @@ public interface SystemMapper {
 
   @Select(
       "SELECT (SELECT count(*) FROM content WHERE publish_status='published' AND deleted_at IS"
-          + " NULL) AS contents,(SELECT count(*) FROM tag) AS tags")
+          + " NULL) AS contents,(SELECT count(DISTINCT rt.tag_id) FROM revision_tag rt"
+          + " JOIN content c ON c.published_revision_id = rt.revision_id"
+          + " WHERE c.publish_status='published' AND c.deleted_at IS NULL) AS tags")
   Map<String, Object> publicCounts();
 
   @Select("SELECT count(*) FROM operation_log")

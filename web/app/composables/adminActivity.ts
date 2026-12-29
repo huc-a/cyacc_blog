@@ -1,0 +1,25 @@
+const labels: Record<string, string> = {
+  'content.create': '新建内容',
+  'content.save': '保存草稿',
+  'content.publish': '发布内容',
+  'content.offline': '内容下线',
+  'content.trash': '移入回收站',
+  'content.restore': '恢复内容',
+  'media.upload': '上传媒体',
+  'media.delete': '删除媒体',
+  'site.update': '更新网站设置',
+  'account.password': '修改管理员密码',
+  'account.profile': '修改管理员资料',
+  'content.import': '导入文章',
+  'account.enable': '启用账号',
+  'account.disable': '停用账号',
+  'account.reset-password': '重置密码',
+  'account.create': '创建账号',
+  'taxonomy.category.create': '新建分类',
+  'taxonomy.category.update': '修改分类',
+  'taxonomy.category.delete': '删除分类',
+  'taxonomy.create': '新建标签',
+  'taxonomy.update': '修改标签',
+  'taxonomy.delete': '删除标签'
+}
+export const adminActivity = (action: string) => labels[action] || action

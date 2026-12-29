@@ -1,46 +1,107 @@
 <script setup lang="ts">
 import { useMessage } from 'naive-ui'
-import { defaultSite, sections, themeStyle } from '~/utils/site'
-const { data } = await useSite(); const site = computed(() => data.value || defaultSite)
-const { account, logout } = useAuth(); const message = useMessage()
-const open = ref(false); const route = useRoute()
-watch(() => route.fullPath, () => { open.value = false })
+import { defaultSite, themeStyle } from '~/utils/site'
+const { data } = await useSite()
+const site = computed(() => data.value || defaultSite)
+const { account, logout } = useAuth()
+const message = useMessage()
+const menuButton = ref<HTMLButtonElement>()
+const sidebar = ref<HTMLElement>()
+const open = ref(false)
+const route = useRoute()
+watch(
+  () => route.fullPath,
+  () => {
+    open.value = false
+  }
+)
+function toggleMenu() {
+  open.value = !open.value
+  if (open.value) nextTick(() => sidebar.value?.querySelector('a')?.focus())
+  else menuButton.value?.focus()
+}
 const current = computed(() => {
   if (route.path.includes('/editor/')) return '内容编辑'
   const names: Record<string, string> = {
-    dashboard: '工作台', analytics: '数据统计', articles: '文章管理', taxonomy: '分类与标签',
-    media: '媒体库', 'site-info': '网站信息', settings: '系统设置',
-    profile: '管理员资料', accounts: '账号管理', logs: '操作日志'
+    dashboard: '工作台',
+    analytics: '数据统计',
+    articles: '文章管理',
+    taxonomy: '分类与标签',
+    media: '媒体库',
+    'site-info': '网站信息',
+    settings: '系统设置',
+    profile: '管理员资料',
+    accounts: '账号管理',
+    logs: '操作日志'
   }
   const key = route.path.split('/')[2] || 'dashboard'
-  return names[key] || sections.find(s => s.path === key)?.label?.concat('管理') || '管理后台'
+  return names[key] || '管理后台'
 })
-async function signOut() { try { await logout() } catch (e) { message.error(errorText(e)) } }
+async function signOut() {
+  try {
+    await logout()
+  } catch (e) {
+    message.error(errorText(e))
+  }
+}
 </script>
 <template>
-  <div class="admin-shell" :style="themeStyle(site)">
+  <div class="admin-shell" @keydown.esc="open && toggleMenu()" :style="themeStyle(site)">
     <div class="landscape" aria-hidden="true" />
     <div class="admin-veil" />
-    <button v-if="open" class="sidebar-overlay" @click="open = false" aria-label="关闭侧栏" />
-    <aside class="admin-sidebar" :class="{ open }">
+    <button v-if="open" class="sidebar-overlay" @click="toggleMenu" aria-label="关闭侧栏" />
+    <aside id="admin-sidebar" ref="sidebar" class="admin-sidebar" :class="{ open }">
       <NuxtLink to="/admin/dashboard" class="brand">
-        <span class="brand-mark">菜</span>
-        <span>{{ site.name }}<small>CONTENT STUDIO / 管理后台</small></span>
+        <span class="brand-mark">{{ Array.from(site.name)[0] }}</span>
+        <span>
+          {{ site.name }}
+          <small>CONTENT STUDIO / 管理后台</small>
+        </span>
       </NuxtLink>
       <nav class="admin-nav" aria-label="管理导航">
-        <NuxtLink to="/admin/dashboard"><span>◇</span>工作台</NuxtLink>
-        <NuxtLink to="/admin/analytics"><span>▥</span>数据统计</NuxtLink>
+        <NuxtLink to="/admin/dashboard">
+          <span>◇</span>
+          工作台
+        </NuxtLink>
+        <NuxtLink to="/admin/analytics">
+          <span>▥</span>
+          数据统计
+        </NuxtLink>
         <div class="nav-group">内容</div>
-        <NuxtLink to="/admin/articles"><span>▤</span>文章管理</NuxtLink>
-        <NuxtLink to="/admin/taxonomy"><span>⌗</span>分类与标签</NuxtLink>
+        <NuxtLink to="/admin/articles">
+          <span>▤</span>
+          文章管理
+        </NuxtLink>
+        <NuxtLink to="/admin/taxonomy">
+          <span>⌗</span>
+          分类与标签
+        </NuxtLink>
         <div class="nav-group">站点</div>
-        <NuxtLink to="/admin/media"><span>◫</span>媒体库</NuxtLink>
-        <NuxtLink to="/admin/site-info"><span>◎</span>网站信息</NuxtLink>
-        <NuxtLink to="/admin/settings"><span>⚙</span>系统设置</NuxtLink>
+        <NuxtLink to="/admin/media">
+          <span>◫</span>
+          媒体库
+        </NuxtLink>
+        <NuxtLink to="/admin/site-info">
+          <span>◎</span>
+          网站信息
+        </NuxtLink>
+        <NuxtLink to="/admin/settings">
+          <span>⚙</span>
+          系统设置
+        </NuxtLink>
         <div class="nav-group">系统</div>
-        <NuxtLink to="/admin/profile"><SiteIcon name="profile" />管理员资料</NuxtLink>
-        <NuxtLink to="/admin/accounts"><span>♙</span>账号管理</NuxtLink>
-        <NuxtLink to="/admin/logs"><span>≡</span>操作日志</NuxtLink>
+        <NuxtLink to="/admin/profile">
+          <SiteIcon name="profile" />
+          管理员资料
+        </NuxtLink>
+        <NuxtLink to="/admin/accounts">
+          <span>♙</span>
+          账号管理
+        </NuxtLink>
+        <NuxtLink to="/admin/logs">
+          <span>≡</span>
+          操作日志
+        </NuxtLink>
       </nav>
       <div class="sidebar-account">
         <AdminAvatar />
@@ -54,8 +115,21 @@ async function signOut() { try { await logout() } catch (e) { message.error(erro
     <div class="admin-main">
       <header class="admin-topbar">
         <div>
-          <button class="admin-menu" @click="open = !open" aria-label="打开管理导航">☰</button>
-          <span>管理后台 <i>/</i> {{ current }}</span>
+          <button
+            ref="menuButton"
+            class="admin-menu"
+            :aria-expanded="open"
+            aria-controls="admin-sidebar"
+            @click="toggleMenu"
+            aria-label="打开管理导航"
+          >
+            ☰
+          </button>
+          <span>
+            管理后台
+            <i>/</i>
+            {{ current }}
+          </span>
         </div>
         <div class="admin-top-tools">
           <NuxtLink to="/" target="_blank">访问前台 ↗</NuxtLink>

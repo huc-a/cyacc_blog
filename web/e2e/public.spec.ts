@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { login, mutate } from './helpers'
 const token = `browser-${Date.now()}`
-let article: any, tutorial: any
+let article: any
 let fixtureRequest: APIRequestContext
 test.beforeAll(async ({ playwright, baseURL }) => {
   const request = fixtureRequest = await playwright.request.newContext({ baseURL })
@@ -13,12 +13,15 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   const tag = await mutate(request, 'POST', '/api/admin/taxonomy/tags', { name: token, slug: token })
   article = await mutate(request, 'POST', '/api/admin/contents', { type: 'article', slug: token, title: `阅读验证 ${token}`, summary: '真实接口的前台浏览器测试', bodyMarkdown: '# 文字的节奏\n\n这是公开正文。\n\n<script>window.markdownExecuted=true</script>\n\n```js\nconsole.log("hello")\n```', lockVersion: 0, coverAssetId: cover.id, tagIds: [tag.id] })
   article = await mutate(request, 'POST', `/api/admin/contents/${article.id}/publish`, { lockVersion: article.lockVersion })
-  tutorial = await mutate(request, 'POST', '/api/admin/contents', { type: 'tutorial', slug: `${token}-tutorial`, title: `教程验证 ${token}`, summary: '完整章节流程', bodyMarkdown: '# 教程介绍', lockVersion: 0, details: { chapters: [{ chapterKey: crypto.randomUUID(), slug: 'start', title: '从这里开始', bodyMarkdown: '# 第一步\n\n章节一正文' }, { chapterKey: crypto.randomUUID(), slug: 'next', title: '继续探索', bodyMarkdown: '# 第二步\n\n章节二正文' }] } })
-  tutorial = await mutate(request, 'POST', `/api/admin/contents/${tutorial.id}/publish`, { lockVersion: tutorial.lockVersion })
 })
 test.afterAll(async () => {
   if (!fixtureRequest) return
-  try { for (const item of [article, tutorial]) if (item) { const current = await (await fixtureRequest.get(`/api/admin/contents/${item.id}`)).json(); await mutate(fixtureRequest, 'POST', `/api/admin/contents/${item.id}/trash`, { lockVersion: current.lockVersion }) } }
+  try {
+    if (!article) return
+    const path = `/api/admin/contents/${article.id}`
+    const current = await (await fixtureRequest.get(path)).json()
+    await mutate(fixtureRequest, 'POST', path + '/trash', { lockVersion: current.lockVersion })
+  }
   finally { await fixtureRequest.dispose() }
 })
 test('home, search, SSR reading and safe Markdown work with real content', async ({ page, request }) => {
@@ -26,13 +29,8 @@ test('home, search, SSR reading and safe Markdown work with real content', async
   const ssr = await request.get(`/articles/${token}`); expect(ssr.status()).toBe(200); expect(await ssr.text()).toContain(`阅读验证 ${token}`)
   const site = await (await request.get('/api/public/site')).json()
   await page.goto('/'); await expect(page.getByRole('heading', { level: 1 })).toHaveText(site.headline)
-  const carousel = page.locator('.home-carousel')
-  if (await carousel.count()) {
-    await expect(carousel.locator('.carousel-slide[aria-hidden="true"]')).toHaveAttribute('inert', '')
-    const playback = carousel.getByRole('button', { name: '暂停自动播放' })
-    await playback.click(); await expect(carousel.getByRole('button', { name: '继续自动播放' })).toBeVisible()
-    await carousel.getByRole('button', { name: '继续自动播放' }).click()
-  }
+  await expect(page.locator('.feed-column .content-card').filter({ hasText: token })).toHaveCount(1)
+  await expect(page.locator('.sidebar-stack')).toBeVisible()
   await page.getByRole('button', { name: '搜索', exact: true }).click()
   await page.getByRole('searchbox', { name: '搜索内容' }).fill(token)
   await page.getByRole('button', { name: '提交搜索', exact: true }).click()
@@ -53,13 +51,12 @@ test('home, search, SSR reading and safe Markdown work with real content', async
   await page.screenshot({ path: 'test-results/reader-desktop.png', fullPage: true })
   expect(errors).toEqual([])
 })
-test('tutorial chapters, missing content, and mobile navigation', async ({ page }) => {
-  await page.goto(`/tutorials/${token}-tutorial`)
-  await page.getByRole('link', { name: /01 从这里开始/ }).click(); await expect(page.locator('.prose').first()).toContainText('章节一正文')
-  await page.getByRole('link', { name: '下一章 →' }).click(); await expect(page.locator('.prose').first()).toContainText('章节二正文')
-  await expect(page.getByRole('navigation', { name: '同栏目阅读导航' })).toHaveCount(0)
-  await page.getByRole('link', { name: '← 上一章' }).click(); await expect(page.locator('.prose').first()).toContainText('章节一正文')
-  await expect(page.getByRole('link', { name: '← 上一章' })).toHaveCount(0)
+test('mobile table of contents, missing content, and navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/articles/${token}`)
+  await page.locator('.mobile-toc summary').click()
+  await page.locator('.mobile-toc').getByRole('link', { name: '文字的节奏' }).click()
+  await expect(page.locator('.prose h2')).toBeInViewport()
   const missing = await page.goto('/articles/no-such-public-page'); expect(missing?.status()).toBe(404)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('这一页')
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/')
@@ -69,21 +66,18 @@ test('tutorial chapters, missing content, and mobile navigation', async ({ page 
   await page.screenshot({ path: 'test-results/mobile-collection.png', fullPage: true })
 })
 
-test('whole cards open details from cover, summary, footer and keyboard', async ({ page }) => {
+test('whole cards open details from cover, summary, metadata and keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 1104, height: 828 })
   const card = page.locator('.content-card').filter({ has: page.getByRole('heading', { name: `阅读验证 ${token}`, exact: true }) })
   await page.goto('/')
   await expect(card.locator('a')).toHaveCount(1)
-  await expect(card.locator('.card-meta')).toHaveCSS('background-color', 'rgb(248, 245, 233)')
   await expect(card.locator('.card-meta')).toContainText('文章')
-  await expect(card.locator('.card-meta .card-tag')).toHaveText(`#${token}`)
-  const cover = await card.locator('.card-cover').boundingBox(), copy = await card.locator('.card-inner').boundingBox()
-  expect(cover!.y).toBeLessThan(copy!.y)
-  expect(cover!.y + cover!.height).toBeGreaterThanOrEqual(copy!.y + copy!.height - 1)
-  for (const target of ['.card-visual', '.card-inner p', '.card-meta']) {
+  await expect(card.locator('.card-tag')).toHaveText(`#${token}`)
+  await expect(card.locator('.card-cover')).toBeVisible()
+  await expect.poll(() => card.locator('.card-cover').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  for (const target of ['.card-cover', '.card-inner p', '.card-meta']) {
     await page.goto('/')
-    // Cover's upper empty area is deliberately clickable too.
-    await card.locator(target).click(target === '.card-visual' ? { position: { x: 15, y: 15 } } : {})
+    await card.locator(target).click()
     await expect(page).toHaveURL(`/articles/${token}`)
     await expect(page.locator('.prose')).toContainText('这是公开正文')
   }
@@ -115,4 +109,20 @@ test('collection search expands inline, filters locally, and clears on mobile', 
     await page.getByRole('button', { name: '清除搜索' }).click()
     await page.screenshot({ path: `test-results/collection-inline-search-${width}.png`, animations: 'disabled' })
   }
+})
+
+test('links to tags, mixed filters and page recovery', async ({ page }) => {
+  await page.goto('/articles?page=bad&categoryId=invalid')
+  await expect(page.locator('.collection-grid')).toContainText(token)
+  await page.getByLabel('按标签筛选').selectOption({ label: token })
+  await expect(page).toHaveURL(/tagId=/)
+  await expect(page.locator('.collection-grid .content-card')).toHaveCount(1)
+  await page.goto('/articles?page=1000&q=' + token)
+  await page.getByRole('button', { name: '返回第一页' }).click()
+  await expect(page.locator('.collection-grid')).toContainText(token)
+  await page.locator('.content-card a').click()
+  await page.locator('.article-end .tag').click()
+  await expect(page.locator('.feed-head')).toContainText(token)
+  await page.getByRole('link', { name: /清除筛选/ }).click()
+  await expect(page.locator('.home-hero')).toBeVisible()
 })
