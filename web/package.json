@@ -2,7 +2,13 @@
   "name": "caiya-blog-web",
   "private": true,
   "packageManager": "pnpm@10.32.1",
-  "pnpm": { "onlyBuiltDependencies": ["esbuild", "@parcel/watcher", "unrs-resolver"] },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild", "@parcel/watcher", "unrs-resolver"],
+    "overrides": {
+      "@mapbox/node-pre-gyp>tar": "8.2.3",
+      "readdir-glob>minimatch": "11.0.30"
+    }
+  },
   "type": "module",
   "engines": { "node": "^24.15.0 || >=26.0.0" },
   "scripts": {
@@ -15,7 +21,7 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "nuxt": "4.6.2",
+    "nuxt": "4.7.1",
     "vue": "^3.5.0",
     "vue-router": "^5.4.0",
     "naive-ui": "2.45.3",
